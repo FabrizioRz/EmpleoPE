@@ -1,10 +1,5 @@
+
 {
-  "cleanUrls": true,
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/app2/index.html"
-    }
-  ]
+  "outputDirectory": "."
 }
 
