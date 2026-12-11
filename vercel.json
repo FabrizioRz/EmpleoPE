@@ -2,7 +2,7 @@
   "redirects": [
     {
       "source": "/",
-      "destination": "/app1/index.html",
+      "destination": "/app2/index.html",
       "permanent": false
     }
   ]
