@@ -1,5 +1,16 @@
 {
-    "redirects":[
-        {"source": "/", "destination": "/app1/", "permanent": false}
-    ]
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/app1/index.html"
+    },
+    {
+      "source": "/app1",
+      "destination": "/app1/index.html"
+    },
+    {
+      "source": "/app2",
+      "destination": "/app2/index.html"
+    }
+  ]
 }
