@@ -13,6 +13,11 @@ const database = process.env.DB_NAME || 'empleope';
 const ssl = String(process.env.DB_SSL || 'false').toLowerCase() === 'true';
 
 async function main() {
+  if (reiniciar && !['localhost', '127.0.0.1', '::1'].includes(host)) {
+    console.error('El reinicio automático está bloqueado fuera de localhost.');
+    process.exitCode = 1;
+    return;
+  }
   let conexion;
   try {
     conexion = await mysql.createConnection({

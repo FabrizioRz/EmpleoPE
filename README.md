@@ -1,66 +1,175 @@
 # EmpleoPE
 
-Bolsa de trabajo estilo Computrabajo, hecha con **la misma estructura del proyecto RA2-TPA**:
-JavaScript puro, sin frameworks, sin base de datos y sin `npm install`.
+EmpleoPE es una bolsa de trabajo peruana construida con JavaScript clásico, Express y MySQL. Permite buscar ofertas, gestionar postulaciones, completar perfiles profesionales y administrar vacantes de empresa.
 
-## Cómo ejecutarlo
+## Tecnologías
 
-1. Abre la carpeta en VS Code.
-2. En la terminal: `node servidor.js`
-3. Abre http://localhost:3000/
+- JavaScript sin frameworks
+- Express y CommonJS
+- MySQL/MariaDB y TiDB Cloud
+- express-session y express-mysql-session
+- bcryptjs
+- Multer y Vercel Blob privado
+- Vercel para archivos estáticos y funciones
 
-## Estructura (igual que la del profe)
+## Funcionalidades
 
-```text
-EmpleoPE/
-├── componentes/        Piezas reutilizables: cada una es una función que devuelve HTML
-│   ├── boton.js        Boton(texto, accion, tipo)              <- igual que la del profe
-│   ├── tarjeta.js      Tarjeta(titulo, contenido)              <- igual que la del profe
-│   ├── campo.js        Campo(...) + valor(), mostrarError(), leerMonto()
-│   ├── selector.js     Selector(...)  lista desplegable
-│   ├── empleo.js       TarjetaEmpleo(...)  oferta en la lista de resultados
-│   ├── insignia.js     Insignia(estado)  etiqueta de color (Recibida, Entrevista...)
-│   ├── pestanas.js     Pestanas(...)
-│   ├── aviso.js        avisar('texto')  mensaje emergente
-│   ├── barra.js        Barra() y Pie()  parte superior e inferior
-│   └── formato.js      esc(), soles(), hace(), sinTildes()
-├── datos/
-│   └── almacen.js      Guarda y lee todo en el navegador (localStorage) + datos de ejemplo
-├── app1/               Postulante: buscar, postular, guardar, mis postulaciones, mi perfil
-│   ├── index.html
-│   └── app.js
-├── app2/               Empresa: registrarse, publicar ofertas, ver postulantes y cambiar su estado
-│   ├── index.html
-│   └── app.js
-├── estilos.css         Estilos de todo el sitio
-└── servidor.js         Sirve los archivos (igual que el del profe)
+### Postulante
+
+- Búsqueda por puesto, empresa, ciudad, modalidad y contrato.
+- Guardados y mis postulaciones.
+- Perfil profesional, experiencia, formación, habilidades y CV.
+- Foto de perfil privada.
+
+### Empresa
+
+- Publicación, edición, pausa, reactivación y eliminación de ofertas.
+- Revisión de postulantes y cambio de estado.
+- Perfil de empresa y logo.
+- Acceso al CV y perfil solo de postulantes que solicitaron sus ofertas.
+
+## Cuentas de prueba
+
+Después de importar el SQL:
+
+| Tipo | Correo | Contraseña |
+|---|---|---|
+| Postulante | `rosa.quispe@correo.demo` | `EmpleoPE2026!` |
+| Empresa | `rrhh@limpiezanorte.demo` | `EmpleoPE2026!` |
+
+Las contraseñas se generan con bcryptjs durante la preparación del SQL y no deben aparecer en texto plano en la aplicación.
+
+## Instalación local en Windows
+
+1. Instala Node.js y XAMPP.
+2. Inicia Apache y MySQL en XAMPP.
+3. Copia `.env.example` a `.env`:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-La página de inicio (`/`) la dibuja `app1/app.js`, como en RA2-TPA.
+4. Para XAMPP, configura `.env` con:
 
-## Cómo se conectan las dos apps
+```text
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=empleope
+DB_SSL=false
+SESSION_SECRET=texto-largo-local-distinto
+BLOB_READ_WRITE_TOKEN=
+```
 
-`app1` y `app2` usan el mismo `datos/almacen.js`. Todo lo que una app guarda
-(`guardarDatos()`) lo lee la otra: si una empresa publica una oferta en `app2`,
-aparece en la búsqueda de `app1`; si la empresa cambia el estado de una
-postulación, el postulante lo ve en "Mis postulaciones".
+No escribas contraseñas reales en documentación o Git.
 
-## Para probar
+5. Instala dependencias e importa la base:
 
-- **Empresa de demostración:** en `/app2/` pulsa "Usar empresa de demostración"
-  (o ingresa con el RUC `20612345678`). Ya tiene ofertas y 3 postulantes.
-- **Otras empresas de ejemplo:** RUC `20501234567` (Andina Retail), `20498765432` (TecnoSur),
-  `20555111222` (Valle Verde Agro), `20444333221` (Centro Médico San Gabriel).
-- **Postulante:** en `/app1/` crea tu perfil (pestaña "Mi perfil") y ya puedes postular y guardar.
-- Al final de cada página hay un enlace para **restablecer los datos de ejemplo**.
+```powershell
+npm install
+npm run importar-bd
+node servidor.js
+```
 
-## Qué se simplificó respecto a EmpleoPE_Beta_JS
+6. Abre `http://localhost:3000/`.
 
-| Beta (Express + SQLite) | Esta versión |
-|---|---|
-| Registro con contraseña, sesiones, bcrypt | Sin contraseña: el perfil / RUC identifica a la persona (es una maqueta) |
-| Servidor con API y base de datos SQLite | `localStorage` del navegador |
-| Subida de CV, mensajería, panel de administrador | No incluido (se puede agregar como una app3 si lo necesitan) |
+Para recrear la base local:
 
-Los datos viven en el navegador de quien usa la página: no se comparten entre computadoras.
-Todas las empresas, RUC, correos y postulantes de ejemplo son ficticios.
+```powershell
+npm run importar-bd -- --reiniciar
+```
+
+El reinicio está bloqueado si `DB_HOST` no apunta a localhost.
+
+También puedes importar `base_datos/empleope.sql` desde phpMyAdmin.
+
+## Publicación en Vercel
+
+1. Crea una base TiDB Cloud Starter.
+2. Obtén `DB_HOST`, `DB_PORT=4000`, `DB_USER`, `DB_PASSWORD` y `DB_NAME=empleope`.
+3. En Vercel, crea un Blob Store privado y conéctalo al proyecto.
+4. Configura las variables en Preview y Production:
+
+```text
+DB_HOST
+DB_PORT
+DB_USER
+DB_PASSWORD
+DB_NAME
+DB_SSL=true
+SESSION_SECRET
+BLOB_READ_WRITE_TOKEN
+```
+
+En Vercel usa otro `SESSION_SECRET` distinto del local. Las variables pueden quedar ocultas en Vercel.
+
+5. Importa la base desde tu equipo solo cuando uses XAMPP o un `.env.tidb` seguro:
+
+```powershell
+npm run importar-bd
+```
+
+No uses `--reiniciar` contra TiDB.
+
+6. Despliega la rama `ra4` como vista previa desde el repositorio. No hagas push a `main` ni despliegues producción hasta validar.
+
+## Diagrama entidad-relación
+
+```mermaid
+erDiagram
+  usuarios ||--o| postulantes : tiene
+  usuarios ||--o| empresas : tiene
+  postulantes ||--o{ experiencias : registra
+  postulantes ||--o{ formaciones : registra
+  postulantes ||--o{ habilidades : registra
+  empresas ||--o{ empleos : publica
+  empleos ||--o{ postulaciones : recibe
+  postulantes ||--o{ postulaciones : realiza
+  postulantes ||--o{ guardados : guarda
+  empleos ||--o{ guardados : aparece
+```
+
+## Rutas API principales
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| POST | `/api/cuenta/registro` | Público |
+| POST | `/api/cuenta/ingreso` | Público |
+| POST | `/api/cuenta/salida` | Sesión |
+| GET | `/api/cuenta/sesion` | Público |
+| GET | `/api/inicio` | Público |
+| GET | `/api/empleos` | Público |
+| POST, PUT, PATCH, DELETE | `/api/empleos...` | Empresa propietaria |
+| GET, PUT | `/api/perfil` | Postulante |
+| POST, DELETE | `/api/perfil/experiencias...` | Postulante |
+| POST, DELETE | `/api/perfil/formaciones...` | Postulante |
+| POST, DELETE | `/api/perfil/habilidades...` | Postulante |
+| PUT, DELETE | `/api/perfil/foto` | Postulante |
+| PUT, DELETE | `/api/perfil/cv` | Postulante |
+| GET, PUT | `/api/empresa` | Empresa |
+| PUT | `/api/empresa/logo` | Empresa |
+| GET | `/api/empresa/ofertas` | Empresa |
+| GET | `/api/empresa/postulantes` | Empresa |
+| POST, GET | `/api/postulaciones` | Postulante |
+| PUT | `/api/postulaciones/:id/estado` | Empresa propietaria |
+| GET, PUT, DELETE | `/api/guardados...` | Postulante |
+| GET | `/api/archivos/foto/:postulanteId` | Propietario o empresa relacionada |
+| GET | `/api/archivos/cv/:postulanteId` | Propietario o empresa relacionada |
+| GET | `/api/archivos/logo/:empresaId` | Público |
+
+## Solución de problemas
+
+- **MySQL apagado:** inicia MySQL en XAMPP. La API debe responder con un error entendible.
+- **Puerto 3306 ocupado:** revisa el proceso de MySQL o configura otro puerto en XAMPP y `.env`.
+- **Puerto 3000 ocupado:** detén el proceso anterior o define `PORT=3001`.
+- **Credenciales incorrectas:** revisa `DB_USER`, `DB_PASSWORD` y `DB_NAME` sin publicar secretos.
+- **Error TLS:** local usa `DB_SSL=false`; TiDB usa `DB_SSL=true` con verificación de certificado.
+- **Variables faltantes:** copia `.env.example` y configura Preview y Production en Vercel.
+- **Archivos pendientes:** si falta `BLOB_READ_WRITE_TOKEN`, las cargas quedan pendientes y no escriben archivos en disco.
+
+## Limitaciones conocidas
+
+- Las cargas a Vercel Blob requieren el token configurado en el entorno.
+- Las comprobaciones visuales en navegador y las pruebas marcadas (V) en Vercel requieren el entorno de despliegue.
+- El enlace público final debe completarse con la URL de la vista previa o producción.

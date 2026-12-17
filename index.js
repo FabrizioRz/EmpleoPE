@@ -3,7 +3,6 @@ const express = require('express');
 const session = require('express-session');
 const MySQLStoreFactory = require('express-mysql-session');
 const { pool } = require('./backend/conexion');
-const { probarConexion } = require('./backend/conexion');
 const rutasCuenta = require('./backend/rutas/cuenta');
 const rutasEmpleos = require('./backend/rutas/empleos');
 const rutasPostulaciones = require('./backend/rutas/postulaciones');
@@ -59,16 +58,6 @@ app.use(rutasArchivos);
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html']
 }));
-
-app.get('/api/prueba-conexion', async (req, res) => {
-  try {
-    await probarConexion();
-    return res.status(200).json({ conectado: true });
-  } catch (error) {
-    console.error('Error al probar la conexión con MySQL:', error.code || 'SIN_CODIGO');
-    return res.status(503).json({ conectado: false });
-  }
-});
 
 app.use((error, req, res, next) => {
   if (error && error.code === 'LIMIT_FILE_SIZE') {
