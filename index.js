@@ -5,6 +5,10 @@ const MySQLStoreFactory = require('express-mysql-session');
 const { pool } = require('./backend/conexion');
 const { probarConexion } = require('./backend/conexion');
 const rutasCuenta = require('./backend/rutas/cuenta');
+const rutasEmpleos = require('./backend/rutas/empleos');
+const rutasPostulaciones = require('./backend/rutas/postulaciones');
+const rutasGuardados = require('./backend/rutas/guardados');
+const rutasEmpresa = require('./backend/rutas/empresa');
 
 const app = express();
 
@@ -43,6 +47,10 @@ app.get('/api/cuenta/sesion', (req, res) => {
   return res.json({ sesion: req.session && req.session.usuario ? req.session.usuario : null });
 });
 app.use(rutasCuenta);
+app.use(rutasEmpleos);
+app.use(rutasPostulaciones);
+app.use(rutasGuardados);
+app.use(rutasEmpresa);
 
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html']

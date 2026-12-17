@@ -13,15 +13,8 @@ function Barra(activa) {
 
 function Pie() {
   return `<div class="pie">
-    <span>EmpleoPE · proyecto académico con datos de demostración</span>
-    ${Boton('Restablecer datos de ejemplo', 'restablecerDatos()', 'enlace')}
+    <span>EmpleoPE · bolsa de trabajo</span>
   </div>`;
-}
-
-function restablecerDatos() {
-  if (!confirm('Se borrarán tus cambios y volverán los datos de ejemplo. ¿Continuar?')) return;
-  reiniciarDatos();
-  window.location.href = '/';
 }
 
 // Dibuja la barra y el pie. Cada app lo llama una vez al empezar.

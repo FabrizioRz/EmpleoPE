@@ -1,76 +1,77 @@
-// App 1: portal del postulante (buscar empleos, postular, guardar y ver el estado).
-
-const camposPerfil = ['nombres', 'correo', 'telefono', 'ciudad', 'titular'];
-
+let sesionActual = null;
 let vistaActual = 'empleos';
 let filtros = { q: '', ciudad: '', modalidad: '', contrato: '', orden: 'reciente' };
-let ofertasMostradas = [];   // las ofertas que se ven ahora en la lista
-let empleoAbierto = null;    // id de la oferta que se ve en el detalle
+let ofertasMostradas = [];
+let empleoAbierto = null;
+let guardadosIds = [];
+let cargando = true;
 
-// ---------- Inicio ("/") ----------
-
-function pantallaInicio() {
-  armarMarco('');
-  const publicadas = datos.empleos.filter(e => e.estado === 'publicado').length;
-  document.getElementById('app').innerHTML = `
-    <header class="encabezado">
-      <p class="etiqueta">Bolsa de trabajo</p>
-      <h1>Encuentra tu próximo empleo en el Perú</h1>
-      <p>Busca ofertas, postula en un clic y sigue el estado de cada postulación.</p>
-    </header>
-    <div class="rejilla">
-      ${Tarjeta('Busco empleo', `
-        <p>Explora las ofertas por puesto, ciudad y modalidad, y postula con tu perfil.</p>
-        <p class="umbral">${publicadas} ofertas publicadas</p>
-        ${Boton('Buscar ofertas', "window.location.href='/app1/'")}
-      `)}
-      ${Tarjeta('Soy empresa', `
-        <p>Publica vacantes, revisa a los postulantes y actualiza el estado de cada uno.</p>
-        <p class="umbral">${datos.empresas.length} empresas registradas</p>
-        ${Boton('Ir al panel de empresa', "window.location.href='/app2/'")}
-      `)}
-    </div>
-  `;
-}
-
-// ---------- Estructura de la app ----------
-
-function pantallaPostulante() {
+async function iniciarApp1() {
   armarMarco('app1');
+  try {
+    const respuesta = await fetch('/api/cuenta/sesion', { credentials: 'same-origin' });
+    const cuerpo = await respuesta.json();
+    sesionActual = cuerpo.sesion;
+    if (sesionActual && sesionActual.tipo === 'empresa') {
+      window.location.replace('/app2/');
+      return;
+    }
+  } catch {
+    sesionActual = null;
+  }
+
   document.getElementById('app').innerHTML = `
     <header class="encabezado">
       <p class="etiqueta">Postulantes</p>
       <h1>Buscar empleo</h1>
-      <p>Encuentra ofertas y postula con tu perfil.</p>
     </header>
     <div id="pestanas"></div>
-    <div id="vista"></div>
-  `;
-  mostrarVista('empleos');
+    <div id="vista"><p class="vacio">Cargando ofertas...</p></div>`;
+
+  aplicarHash();
+  window.addEventListener('hashchange', aplicarHash);
+  await cargarPagina();
+}
+
+function aplicarHash() {
+  const clave = window.location.hash.replace('#', '');
+  if (['empleos', 'postulaciones', 'guardados'].includes(clave)) {
+    vistaActual = clave;
+  } else {
+    vistaActual = 'empleos';
+  }
+}
+
+async function cargarPagina() {
+  try {
+    await cargarEmpleos();
+    if (sesionActual && sesionActual.tipo === 'postulante') {
+      await cargarGuardados().then(lista => guardadosIds = lista.map(oferta => String(oferta.id)));
+    }
+  } catch (error) {
+    document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
+    return;
+  }
+  cargando = false;
+  mostrarVista(vistaActual, false);
 }
 
 function pintarPestanas() {
-  const correo = datos.perfil ? datos.perfil.correo : null;
-  const nPostulaciones = correo ? postulacionesDe(correo).length : 0;
-  const nGuardados = correo ? ofertasGuardadas().length : 0;
-  document.getElementById('pestanas').innerHTML = Pestanas([
-    ['empleos', 'Empleos'],
-    ['postulaciones', `Mis postulaciones (${nPostulaciones})`],
-    ['guardados', `Guardados (${nGuardados})`],
-    ['perfil', 'Mi perfil']
-  ], vistaActual, 'mostrarVista');
+  const pestañas = [['empleos', 'Empleos']];
+  if (sesionActual && sesionActual.tipo === 'postulante') {
+    pestañas.push(['postulaciones', 'Mis postulaciones'], ['guardados', 'Guardados']);
+  }
+  document.getElementById('pestanas').innerHTML = Pestanas(pestañas, vistaActual, 'mostrarVista');
 }
 
-function mostrarVista(clave) {
+function mostrarVista(clave, cambiarHash = true) {
   vistaActual = clave;
   pintarPestanas();
+  if (cambiarHash) window.location.hash = clave;
   if (clave === 'empleos') vistaEmpleos();
   if (clave === 'postulaciones') vistaPostulaciones();
   if (clave === 'guardados') vistaGuardados();
-  if (clave === 'perfil') vistaPerfil();
 }
-
-// ---------- Vista: empleos ----------
 
 function vistaEmpleos() {
   document.getElementById('vista').innerHTML = `
@@ -82,46 +83,34 @@ function vistaEmpleos() {
         ${Selector('contrato', 'Tipo de contrato', CONTRATOS, { todas: 'Todos', valor: filtros.contrato })}
         ${Selector('orden', 'Ordenar por', [['reciente', 'Más recientes'], ['sueldo', 'Mayor sueldo']], { valor: filtros.orden })}
       </div>
-      <div class="acciones">
-        ${Boton('Buscar', 'buscarEmpleos()')}
-        ${Boton('Limpiar', 'limpiarFiltros()', 'secundario')}
-      </div>
+      <div class="acciones">${Boton('Buscar', 'buscarEmpleos()')}${Boton('Limpiar', 'limpiarFiltros()', 'secundario')}</div>
     `)}
-    <div class="dos-columnas">
-      <div id="lista" aria-live="polite"></div>
-      <div id="detalle" class="detalle"></div>
-    </div>
-  `;
-  mostrarOfertas(filtrarEmpleos(), 'No encontramos ofertas con esos filtros. Prueba con otra búsqueda.');
+    <div class="dos-columnas"><div id="lista"></div><div id="detalle" class="detalle"></div></div>`;
+  buscarEmpleos(false);
 }
 
-function filtrarEmpleos() {
+function buscarEmpleos(redibujar = true) {
+  if (redibujar) {
+    filtros = {
+      q: valor('q'),
+      ciudad: valor('ciudad'),
+      modalidad: valor('modalidad'),
+      contrato: valor('contrato'),
+      orden: valor('orden')
+    };
+  }
   const palabras = sinTildes(filtros.q).split(/\s+/).filter(Boolean);
-
   const resultado = datos.empleos.filter(empleo => {
-    if (empleo.estado !== 'publicado') return false;
     const empresa = buscarEmpresa(empleo.empresaId);
     const texto = sinTildes([empleo.titulo, empleo.area, empleo.descripcion, empresa && empresa.nombreComercial].join(' '));
     return palabras.every(palabra => texto.includes(palabra))
       && (!filtros.ciudad || empleo.ciudad === filtros.ciudad)
       && (!filtros.modalidad || empleo.modalidad === filtros.modalidad)
       && (!filtros.contrato || empleo.contrato === filtros.contrato);
-  });
-
-  return resultado.sort(filtros.orden === 'sueldo'
+  }).sort(filtros.orden === 'sueldo'
     ? (a, b) => (b.sueldo || 0) - (a.sueldo || 0)
     : (a, b) => new Date(b.fecha) - new Date(a.fecha));
-}
-
-function buscarEmpleos() {
-  filtros = {
-    q: valor('q'),
-    ciudad: valor('ciudad'),
-    modalidad: valor('modalidad'),
-    contrato: valor('contrato'),
-    orden: valor('orden')
-  };
-  mostrarOfertas(filtrarEmpleos(), 'No encontramos ofertas con esos filtros. Prueba con otra búsqueda.');
+  mostrarOfertas(resultado);
 }
 
 function limpiarFiltros() {
@@ -129,306 +118,153 @@ function limpiarFiltros() {
   vistaEmpleos();
 }
 
-// Pulsar Enter en el buscador equivale a pulsar "Buscar".
-document.addEventListener('keydown', evento => {
-  if (evento.key === 'Enter' && evento.target.id === 'q') buscarEmpleos();
-});
-
-// ---------- Lista de ofertas + detalle (la usan "Empleos" y "Guardados") ----------
-
-function mostrarOfertas(ofertas, textoVacio) {
+function mostrarOfertas(ofertas) {
   ofertasMostradas = ofertas;
-  if (!ofertas.some(oferta => oferta.id === empleoAbierto)) {
-    empleoAbierto = ofertas.length ? ofertas[0].id : null;
+  if (!ofertas.some(oferta => String(oferta.id) === String(empleoAbierto))) {
+    empleoAbierto = ofertas.length ? String(ofertas[0].id) : null;
   }
-  pintarLista(textoVacio);
+  pintarLista();
   pintarDetalle();
 }
 
-function pintarLista(textoVacio = 'No hay ofertas para mostrar.') {
-  const guardados = ofertasGuardadasIds();
-  const tarjetas = ofertasMostradas.map(oferta => TarjetaEmpleo(oferta, {
-    activa: oferta.id === empleoAbierto,
-    guardado: guardados.includes(oferta.id),
-    alVer: `verEmpleo('${oferta.id}')`,
-    alGuardar: `alternarGuardado('${oferta.id}')`
-  })).join('');
-
+function pintarLista() {
   document.getElementById('lista').innerHTML = ofertasMostradas.length
-    ? `<p class="contador">${ofertasMostradas.length} ${ofertasMostradas.length === 1 ? 'oferta' : 'ofertas'}</p>${tarjetas}`
-    : Tarjeta('', `<p class="vacio">${textoVacio}</p>`);
+    ? `<p class="contador">${ofertasMostradas.length} ofertas</p>` + ofertasMostradas.map(oferta =>
+      TarjetaEmpleo(oferta, {
+        activa: String(oferta.id) === String(empleoAbierto),
+        guardado: guardadosIds.includes(String(oferta.id)),
+        alVer: `verEmpleo('${esc(oferta.id)}')`,
+        alGuardar: sesionActual && sesionActual.tipo === 'postulante' ? `alternarGuardado('${esc(oferta.id)}')` : `irIniciarSesion('${esc(window.location.pathname + window.location.search + window.location.hash)}')`
+      })).join('')
+    : Tarjeta('', '<p class="vacio">No encontramos ofertas con esos filtros.</p>');
 }
 
 function verEmpleo(id) {
-  empleoAbierto = id;
+  empleoAbierto = String(id);
   pintarLista();
   pintarDetalle();
-  // En pantallas pequeñas el detalle queda debajo de la lista: lo acercamos.
-  if (window.innerWidth <= 800) {
-    document.getElementById('detalle').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
 }
 
-function pintarDetalle() {
+async function pintarDetalle() {
   const empleo = empleoAbierto && buscarEmpleo(empleoAbierto);
   const caja = document.getElementById('detalle');
   if (!empleo) {
-    caja.innerHTML = Tarjeta('', '<p class="vacio">Selecciona una oferta para ver su detalle.</p>');
+    caja.innerHTML = Tarjeta('', '<p class="vacio">Selecciona una oferta.</p>');
     return;
   }
-
   const empresa = buscarEmpresa(empleo.empresaId);
-  const guardado = ofertasGuardadasIds().includes(empleo.id);
+  let yaPostulo = false;
+  if (sesionActual && sesionActual.tipo === 'postulante') {
+    try {
+      const respuesta = await api('/api/postulaciones');
+      yaPostulo = respuesta.postulaciones.some(p => String(p.empleoId) === String(empleo.id));
+    } catch {
+      yaPostulo = false;
+    }
+  }
   caja.innerHTML = Tarjeta('', `
     <p class="etiqueta">${esc(empleo.area)}</p>
     <h2 class="titulo-detalle">${esc(empleo.titulo)}</h2>
-    <p class="empresa">${esc(empresa.nombreComercial)} · ${esc(empresa.sector)}</p>
-    <div class="chips">
-      <span class="chip">📍 ${esc(empleo.ciudad)}</span>
-      <span class="chip">${esc(empleo.modalidad)}</span>
-      <span class="chip">${esc(empleo.contrato)}</span>
-    </div>
+    <p class="empresa">${esc(empresa && empresa.nombreComercial)} · ${esc(empresa && empresa.sector)}</p>
+    <div class="chips"><span class="chip">${esc(empleo.ciudad)}</span><span class="chip">${esc(empleo.modalidad)}</span><span class="chip">${esc(empleo.contrato)}</span></div>
     <p class="sueldo grande">${soles(empleo.sueldo)}</p>
     <p class="fecha">Publicada: ${hace(empleo.fecha).toLowerCase()}</p>
-    <h4>Descripción del puesto</h4>
-    <p class="texto-largo">${esc(empleo.descripcion)}</p>
-    <h4>Requisitos</h4>
-    <p class="texto-largo">${esc(empleo.requisitos || 'No especificados.')}</p>
-    <div class="zona-postular">${zonaPostular(empleo, guardado)}</div>
+    <h4>Descripción del puesto</h4><p class="texto-largo">${esc(empleo.descripcion)}</p>
+    <h4>Requisitos</h4><p class="texto-largo">${esc(empleo.requisitos || 'No especificados.')}</p>
+    <div class="zona-postular">${zonaPostular(empleo, yaPostulo)}</div>
   `);
 }
 
-function zonaPostular(empleo, guardado) {
-  const botonGuardar = Boton(guardado ? '★ Guardada' : '☆ Guardar', `alternarGuardado('${empleo.id}')`, 'secundario');
-
-  if (!datos.perfil) {
-    return `<p class="caja-aviso">Para postular o guardar ofertas, primero crea tu perfil.</p>
-      <div class="acciones">${Boton('Crear mi perfil', "mostrarVista('perfil')")}</div>`;
+function zonaPostular(empleo, yaPostulo) {
+  if (!sesionActual) {
+    return `<p class="caja-aviso">Inicia sesión para postular o guardar esta oferta.</p>
+      ${Boton('Iniciar sesión', `irIniciarSesion('/app1/#empleos')`)}`;
   }
-
-  const previa = postulacionesDe(datos.perfil.correo).find(p => p.empleoId === empleo.id);
-  if (previa) {
-    return `<p class="caja-aviso">Ya postulaste a esta oferta ${hace(previa.fecha).toLowerCase()}. Estado: ${Insignia(previa.estado)}</p>
-      <div class="acciones">${botonGuardar}</div>`;
-  }
-
-  return `
-    ${Campo('mensaje', 'Mensaje de presentación', 'textarea', { opcional: true, maxlength: 500, placeholder: 'Cuéntale a la empresa por qué te interesa este puesto' })}
-    <div class="acciones">
-      ${Boton('Postularme', `postular('${empleo.id}')`)}
-      ${botonGuardar}
-    </div>`;
+  if (yaPostulo) return '<p class="caja-aviso">Ya postulaste a esta oferta.</p>';
+  return `${Campo('mensaje', 'Mensaje de presentación', 'textarea', { opcional: true, maxlength: 500, placeholder: 'Cuéntale a la empresa por qué te interesa' })}
+    <div class="acciones">${Boton('Postularme', `postular('${esc(empleo.id)}')`)}</div>`;
 }
 
-// ---------- Postular y guardar ----------
-
-function postular(idEmpleo) {
-  const empleo = buscarEmpleo(idEmpleo);
-  if (!empleo || empleo.estado !== 'publicado') {
-    avisar('Esta oferta ya no está disponible.');
-    return;
-  }
-  if (!datos.perfil) {
-    avisar('Crea tu perfil para postular.');
-    return;
-  }
-  if (postulacionesDe(datos.perfil.correo).some(p => p.empleoId === idEmpleo)) {
-    avisar('Ya postulaste a esta oferta.');
-    return;
-  }
-
-  const perfil = datos.perfil;
-  datos.postulaciones.push({
-    id: nuevoId('p'),
-    empleoId: idEmpleo,
-    correo: perfil.correo,
-    mensaje: valor('mensaje').slice(0, 500),
-    postulante: {
-      nombres: perfil.nombres,
-      telefono: perfil.telefono,
-      ciudad: perfil.ciudad,
-      titular: perfil.titular,
-      habilidades: perfil.habilidades
-    },
-    estado: 'recibida',
-    fecha: new Date().toISOString()
-  });
-  guardarDatos();
-  avisar('¡Postulación enviada!');
-  pintarPestanas();
-  pintarDetalle();
+function irIniciarSesion(destino) {
+  window.location.assign('/cuenta/?destino=' + encodeURIComponent(destino));
 }
 
-function ofertasGuardadasIds() {
-  return datos.perfil ? guardadosDe(datos.perfil.correo) : [];
-}
-
-function ofertasGuardadas() {
-  return ofertasGuardadasIds().map(buscarEmpleo).filter(e => e && e.estado === 'publicado');
-}
-
-function alternarGuardado(id) {
-  if (!datos.perfil) {
-    avisar('Crea tu perfil para guardar ofertas.');
-    return;
-  }
-  const correo = datos.perfil.correo;
-  const lista = guardadosDe(correo);
-  datos.guardados[correo] = lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id];
-  guardarDatos();
-  pintarPestanas();
-
-  if (vistaActual === 'guardados') {
-    vistaGuardados();   // la oferta quitada desaparece de la lista
-  } else {
-    pintarLista();
+async function postular(id) {
+  try {
+    await postularOferta(id, document.getElementById('mensaje') ? valor('mensaje') : '');
+    avisar('¡Postulación enviada!');
     pintarDetalle();
+  } catch (error) {
+    avisar(error.errores ? Object.values(error.errores)[0] : error.message);
   }
 }
 
-// ---------- Vista: guardados ----------
-
-function vistaGuardados() {
-  document.getElementById('vista').innerHTML = `
-    <div class="dos-columnas">
-      <div id="lista" aria-live="polite"></div>
-      <div id="detalle" class="detalle"></div>
-    </div>
-  `;
-  mostrarOfertas(ofertasGuardadas(), datos.perfil
-    ? 'Todavía no guardaste ofertas. Usa la estrella ☆ para guardarlas.'
-    : 'Crea tu perfil para poder guardar ofertas.');
-}
-
-// ---------- Vista: mis postulaciones ----------
-
-function vistaPostulaciones() {
-  const vista = document.getElementById('vista');
-  if (!datos.perfil) {
-    vista.innerHTML = Tarjeta('Mis postulaciones', `
-      <p>Crea tu perfil para postular y ver aquí el estado de cada postulación.</p>
-      ${Boton('Crear mi perfil', "mostrarVista('perfil')")}`);
+async function alternarGuardado(id) {
+  if (!sesionActual) {
+    irIniciarSesion('/app1/#empleos');
     return;
   }
-
-  const mias = postulacionesDe(datos.perfil.correo).sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-  if (!mias.length) {
-    vista.innerHTML = Tarjeta('Mis postulaciones', `
-      <p>Aún no has postulado a ninguna oferta.</p>
-      ${Boton('Buscar ofertas', "mostrarVista('empleos')")}`);
-    return;
+  try {
+    if (guardadosIds.includes(String(id))) {
+      await quitarOfertaGuardada(id);
+      guardadosIds = guardadosIds.filter(x => x !== String(id));
+      avisar('Oferta quitada de guardados.');
+    } else {
+      await guardarOferta(id);
+      guardadosIds.push(String(id));
+      avisar('Oferta guardada.');
+    }
+    if (vistaActual === 'guardados') await vistaGuardados();
+    else pintarLista();
+  } catch (error) {
+    avisar(error.message);
   }
-
-  vista.innerHTML = mias.map(p => {
-    const empleo = buscarEmpleo(p.empleoId);
-    const empresa = empleo && buscarEmpresa(empleo.empresaId);
-    const disponible = empleo && empleo.estado === 'publicado';
-    return Tarjeta('', `
-      <div class="fila">
-        <div>
-          <h3 class="titulo-oferta">${empleo ? esc(empleo.titulo) : 'Oferta eliminada'}</h3>
-          <p class="empresa">${empresa ? esc(empresa.nombreComercial) : ''}${empleo ? ` · 📍 ${esc(empleo.ciudad)}` : ''}</p>
-          <p class="fecha">Postulaste: ${hace(p.fecha).toLowerCase()}</p>
-          ${p.mensaje ? `<p class="resumen">“${esc(p.mensaje)}”</p>` : ''}
-        </div>
-        <div class="lado">
-          ${Insignia(p.estado)}
-          ${disponible ? Boton('Ver oferta', `abrirOferta('${empleo.id}')`, 'secundario') : ''}
-        </div>
-      </div>`);
-  }).join('');
 }
 
-// Desde "Mis postulaciones" vuelve a la búsqueda con esa oferta abierta.
+async function vistaPostulaciones() {
+  document.getElementById('vista').innerHTML = '<p class="vacio">Cargando postulaciones...</p>';
+  try {
+    const respuesta = await cargarPostulaciones();
+    if (!respuesta.length) {
+      document.getElementById('vista').innerHTML = Tarjeta('Mis postulaciones', '<p>Aún no has postulado a ninguna oferta.</p>');
+      return;
+    }
+    document.getElementById('vista').innerHTML = respuesta.map(p => Tarjeta('', `
+      <div class="fila"><div>
+        <h3 class="titulo-oferta">${esc(p.titulo)}</h3>
+        <p class="empresa">${esc(p.empresa)} · ${esc(p.ciudad)}</p>
+        <p class="fecha">Postulaste: ${hace(p.fecha).toLowerCase()}</p>
+        ${p.mensaje ? `<p class="resumen">${esc(p.mensaje)}</p>` : ''}
+      </div><div class="lado">${Insignia(p.estado)}${p.empleoEstado === 'publicado' ? Boton('Ver oferta', `abrirOferta('${esc(p.empleoId)}')`, 'secundario') : ''}</div></div>
+    `)).join('');
+  } catch (error) {
+    document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
+  }
+}
+
 function abrirOferta(id) {
-  filtros = { q: '', ciudad: '', modalidad: '', contrato: '', orden: 'reciente' };
-  empleoAbierto = id;
+  empleoAbierto = String(id);
   mostrarVista('empleos');
 }
 
-// ---------- Vista: mi perfil ----------
-
-function vistaPerfil() {
-  const p = datos.perfil || {};
-  document.getElementById('vista').innerHTML = `
-    ${Tarjeta(datos.perfil ? 'Mi perfil' : 'Crea tu perfil', `
-      <p class="umbral">${datos.perfil
-        ? 'Estos datos se envían a la empresa cuando postulas.'
-        : 'Con tu perfil podrás postular y guardar ofertas. No necesitas contraseña: es una demostración.'}</p>
-      <div class="rejilla">
-        ${Campo('nombres', 'Nombres y apellidos', 'text', { valor: p.nombres })}
-        ${Campo('correo', 'Correo electrónico', 'email', { valor: p.correo, soloLectura: Boolean(datos.perfil) })}
-        ${Campo('telefono', 'Celular (9 dígitos)', 'text', { maxlength: 9, pattern: '[0-9]{9}', inputmode: 'numeric', valor: p.telefono })}
-        ${Selector('ciudad', 'Ciudad', CIUDADES, { todas: 'Selecciona tu ciudad', valor: p.ciudad })}
-        ${Campo('titular', 'Titular profesional', 'text', { placeholder: 'Ej. Auxiliar administrativo', valor: p.titular })}
-        ${Campo('habilidades', 'Habilidades', 'text', { opcional: true, placeholder: 'Separadas por comas', valor: p.habilidades })}
-      </div>
-      <div class="acciones">
-        ${Boton(datos.perfil ? 'Guardar cambios' : 'Crear perfil', 'guardarPerfil()')}
-        ${datos.perfil ? Boton('Cerrar perfil', 'cerrarPerfil()', 'secundario') : ''}
-      </div>
-    `)}
-  `;
-}
-
-function guardarPerfil() {
-  camposPerfil.forEach(id => mostrarError(id, ''));
-  let hayErrores = false;
-  const fallo = (id, mensaje) => { mostrarError(id, mensaje); hayErrores = true; };
-
-  const nombres = valor('nombres');
-  if (!nombres) fallo('nombres', 'Este campo es obligatorio.');
-
-  const correo = valor('correo').toLowerCase();
-  if (!correo) fallo('correo', 'Este campo es obligatorio.');
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) fallo('correo', 'Ingresa un correo válido.');
-
-  const telefono = valor('telefono');
-  if (!telefono) fallo('telefono', 'Este campo es obligatorio.');
-  else if (!/^9\d{8}$/.test(telefono)) fallo('telefono', 'Debe tener 9 dígitos y empezar con 9.');
-
-  const ciudad = valor('ciudad');
-  if (!ciudad) fallo('ciudad', 'Selecciona tu ciudad.');
-
-  const titular = valor('titular');
-  if (!titular) fallo('titular', 'Este campo es obligatorio.');
-
-  if (hayErrores) return;
-
-  datos.perfil = { nombres, correo, telefono, ciudad, titular, habilidades: valor('habilidades') };
-  guardarDatos();
-  avisar('Perfil guardado.');
-  pintarPestanas();
-  vistaPerfil();
-}
-
-function cerrarPerfil() {
-  datos.perfil = null;
-  guardarDatos();
-  avisar('Cerraste tu perfil.');
-  mostrarVista('perfil');
-}
-
-// ---------- Arranque ----------
-
-async function iniciarApp1() {
+async function vistaGuardados() {
+  document.getElementById('vista').innerHTML = '<p class="vacio">Cargando guardados...</p>';
   try {
-    const respuesta = await fetch('/api/cuenta/sesion', { credentials: 'same-origin' });
-    if (!respuesta.ok) throw new Error();
-    const datosSesion = await respuesta.json();
-    if (datosSesion.sesion && datosSesion.sesion.tipo === 'empresa') {
-      window.location.replace('/app2/');
+    const lista = await cargarGuardados();
+    guardadosIds = lista.map(oferta => String(oferta.id));
+    if (!lista.length) {
+      document.getElementById('vista').innerHTML = Tarjeta('Guardados', '<p>Todavía no guardaste ofertas.</p>');
       return;
     }
-  } catch {
-    // La búsqueda pública sigue disponible si la sesión no puede consultarse.
-  }
-
-  if (window.location.pathname === '/') {
-    pantallaInicio();
-  } else {
-    pantallaPostulante();
+    document.getElementById('vista').innerHTML = '<div class="dos-columnas"><div id="lista"></div><div id="detalle" class="detalle"></div></div>';
+    mostrarOfertas(lista);
+  } catch (error) {
+    document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }
+
+document.addEventListener('keydown', evento => {
+  if (evento.key === 'Enter' && evento.target.id === 'q') buscarEmpleos();
+});
 
 iniciarApp1();
