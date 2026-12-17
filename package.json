@@ -1,0 +1,22 @@
+{
+  "name": "empleope",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bolsa de trabajo EmpleoPE",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "start": "node servidor.js",
+    "importar-bd": "node base_datos/importar.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.3.0",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-mysql-session": "^3.0.3",
+    "express-session": "^1.18.2",
+    "multer": "^2.0.2",
+    "mysql2": "^3.15.3"
+  }
+}
