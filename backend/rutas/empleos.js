@@ -9,7 +9,8 @@ router.get('/api/inicio', async (req, res) => {
     const [conteos] = await pool.query(
       `SELECT
         (SELECT COUNT(*) FROM empleos WHERE estado='publicado') AS ofertas,
-        (SELECT COUNT(*) FROM empresas) AS empresas`
+        (SELECT COUNT(*) FROM empresas) AS empresas,
+        (SELECT COUNT(DISTINCT ciudad) FROM empleos WHERE estado='publicado') AS ciudades`
     );
     const [recientes] = await pool.query(
       `SELECT e.id, e.empresa_id, e.titulo, e.area, e.ciudad, e.modalidad, e.contrato,
@@ -24,7 +25,8 @@ router.get('/api/inicio', async (req, res) => {
     return res.json({
       cifras: {
         ofertas: Number(conteos[0].ofertas),
-        empresas: Number(conteos[0].empresas)
+        empresas: Number(conteos[0].empresas),
+        ciudades: Number(conteos[0].ciudades)
       },
       empleos: recientes.map(textoEmpleo),
       empresas: recientes.map(fila => ({
