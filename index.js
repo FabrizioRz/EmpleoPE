@@ -1,17 +1,48 @@
 const path = require('path');
 const express = require('express');
+const session = require('express-session');
+const MySQLStoreFactory = require('express-mysql-session');
+const { pool } = require('./backend/conexion');
 const { probarConexion } = require('./backend/conexion');
+const rutasCuenta = require('./backend/rutas/cuenta');
 
 const app = express();
 
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '4.5mb' }));
+app.use(express.urlencoded({ extended: false, limit: '4.5mb' }));
 
-app.use('/app1', (req, res, next) => {
-  if (req.path === '/') return next();
-  if (!req.path) return res.redirect(301, '/app1/');
-  return next();
+const MySQLStore = MySQLStoreFactory(session);
+const almacenSesiones = new MySQLStore({
+  clearExpired: true,
+  checkExpirationInterval: 900000,
+  expiration: 24 * 60 * 60 * 1000,
+  createDatabaseTable: true,
+  charset: 'utf8mb4_unicode_ci'
+}, pool);
+
+const middlewareSesion = session({
+  name: 'empleope.sid',
+  secret: process.env.SESSION_SECRET,
+  store: almacenSesiones,
+  resave: false,
+  saveUninitialized: false,
+  rolling: true,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 24 * 60 * 60 * 1000
+  }
 });
+
+app.use(middlewareSesion);
+
+app.get('/api/cuenta/sesion', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return res.json({ sesion: req.session && req.session.usuario ? req.session.usuario : null });
+});
+app.use(rutasCuenta);
 
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html']

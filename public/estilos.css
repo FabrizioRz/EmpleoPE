@@ -514,6 +514,36 @@ nav a {
     font-size: 0.9rem;
 }
 
+.cuenta {
+    max-width: 620px;
+    margin: 32px auto;
+    background: #fff;
+    border: 1px solid var(--borde);
+    border-radius: 14px;
+    padding: 28px;
+    box-shadow: 0 8px 24px rgb(25 42 70 / 8%);
+}
+
+.cuenta-cabecera h1 {
+    margin: 4px 0 20px;
+}
+
+.tipo-cuenta {
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    margin: 0 0 16px;
+    padding: 12px;
+}
+
+.tipo-cuenta label {
+    display: inline-block;
+    margin-right: 20px;
+}
+
+.cuenta form > .boton {
+    margin-right: 8px;
+}
+
 /* ---------- Aviso emergente ---------- */
 
 .aviso {

@@ -411,8 +411,24 @@ function cerrarPerfil() {
 
 // ---------- Arranque ----------
 
-if (window.location.pathname === '/') {
-  pantallaInicio();
-} else {
-  pantallaPostulante();
+async function iniciarApp1() {
+  try {
+    const respuesta = await fetch('/api/cuenta/sesion', { credentials: 'same-origin' });
+    if (!respuesta.ok) throw new Error();
+    const datosSesion = await respuesta.json();
+    if (datosSesion.sesion && datosSesion.sesion.tipo === 'empresa') {
+      window.location.replace('/app2/');
+      return;
+    }
+  } catch {
+    // La búsqueda pública sigue disponible si la sesión no puede consultarse.
+  }
+
+  if (window.location.pathname === '/') {
+    pantallaInicio();
+  } else {
+    pantallaPostulante();
+  }
 }
+
+iniciarApp1();

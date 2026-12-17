@@ -362,4 +362,24 @@ function actualizarEstado(idPostulacion) {
 
 // ---------- Arranque ----------
 
-pantallaEmpresa();
+async function iniciarApp2() {
+  try {
+    const respuesta = await fetch('/api/cuenta/sesion', { credentials: 'same-origin' });
+    if (!respuesta.ok) throw new Error();
+    const datosSesion = await respuesta.json();
+    if (!datosSesion.sesion) {
+      window.location.replace('/cuenta/?destino=' + encodeURIComponent('/app2/'));
+      return;
+    }
+    if (datosSesion.sesion.tipo !== 'empresa') {
+      window.location.replace('/app1/');
+      return;
+    }
+  } catch {
+    window.location.replace('/cuenta/?destino=' + encodeURIComponent('/app2/'));
+    return;
+  }
+  pantallaEmpresa();
+}
+
+iniciarApp2();
