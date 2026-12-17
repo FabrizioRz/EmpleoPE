@@ -288,6 +288,8 @@ a.boton {
 }
 
 .pestana {
+    display: inline-flex;
+    align-items: center;
     background: none;
     border: 0;
     border-bottom: 3px solid transparent;
@@ -296,6 +298,7 @@ a.boton {
     font: inherit;
     font-weight: bold;
     color: var(--gris);
+    text-decoration: none;
     cursor: pointer;
 }
 
@@ -413,10 +416,6 @@ a.boton {
 
 .guardar:hover {
     background: var(--azul-claro);
-}
-
-.guardar.activo {
-    color: #e0a100;
 }
 
 .chips {
@@ -628,7 +627,7 @@ a.boton {
 }
 
 .guardar.activo {
-    color: var(--naranja);
+    color: #e0a100;
 }
 
 .portada {

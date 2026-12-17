@@ -1,5 +1,6 @@
 let sesionActual = null;
 let vistaActual = 'empleos';
+let renderVersion = 0;
 let filtros = { q: '', ciudad: '', modalidad: '', contrato: '', orden: 'reciente' };
 let ofertasMostradas = [];
 let empleoAbierto = null;
@@ -26,23 +27,36 @@ async function iniciarApp1() {
   document.getElementById('app').innerHTML = `
     <header class="encabezado">
       <p class="etiqueta">Postulantes</p>
-      <h1>Buscar empleo</h1>
+      <h1 id="titulo-vista">Buscar empleo</h1>
     </header>
     <div id="pestanas"></div>
     <div id="vista"><p class="vacio">Cargando ofertas...</p></div>`;
 
-  aplicarHash();
   window.addEventListener('hashchange', aplicarHash);
   await cargarPagina();
 }
 
 function aplicarHash() {
-  const clave = window.location.hash.replace('#', '');
-  if (['empleos', 'postulaciones', 'guardados'].includes(clave)) {
-    vistaActual = clave;
-  } else {
-    vistaActual = 'empleos';
-  }
+  const version = ++renderVersion;
+  const clave = window.location.hash.slice(1);
+  const vistas = ['empleos', 'postulaciones', 'guardados', 'perfil'];
+  vistaActual = vistas.includes(clave) ? clave : 'empleos';
+  const titulo = ({
+    empleos: 'Buscar empleo',
+    postulaciones: 'Mis postulaciones',
+    guardados: 'Empleos guardados',
+    perfil: 'Mi perfil'
+  })[vistaActual];
+  document.getElementById('titulo-vista').textContent = titulo;
+  document.title = `EmpleoPE | ${titulo}`;
+  marcarNavegacionActiva(vistaActual);
+  pintarPestanas();
+  if (cargando) return;
+
+  if (vistaActual === 'empleos') vistaEmpleos();
+  if (vistaActual === 'postulaciones') vistaPostulaciones(version);
+  if (vistaActual === 'guardados') vistaGuardados(version);
+  if (vistaActual === 'perfil') vistaPerfil(version);
 }
 
 async function cargarPagina() {
@@ -56,25 +70,25 @@ async function cargarPagina() {
     return;
   }
   cargando = false;
-  mostrarVista(vistaActual, false);
+  aplicarHash();
 }
 
 function pintarPestanas() {
-  const pestañas = [['empleos', 'Empleos']];
+  const contenedor = document.getElementById('pestanas');
   if (sesionActual && sesionActual.tipo === 'postulante') {
-    pestañas.push(['postulaciones', 'Mis postulaciones'], ['guardados', 'Guardados'], ['perfil', 'Mi perfil']);
+    contenedor.innerHTML = '';
+    return;
   }
-  document.getElementById('pestanas').innerHTML = Pestanas(pestañas, vistaActual, 'mostrarVista');
+  const pestañas = [['empleos', 'Empleos']];
+  contenedor.innerHTML = Pestanas(pestañas, vistaActual);
 }
 
-function mostrarVista(clave, cambiarHash = true) {
-  vistaActual = clave;
-  pintarPestanas();
-  if (cambiarHash) window.location.hash = clave;
-  if (clave === 'empleos') vistaEmpleos();
-  if (clave === 'postulaciones') vistaPostulaciones();
-  if (clave === 'guardados') vistaGuardados();
-  if (clave === 'perfil') vistaPerfil();
+function mostrarVista(clave) {
+  if (window.location.hash === `#${clave}`) {
+    aplicarHash();
+    return;
+  }
+  window.location.hash = clave;
 }
 
 function vistaEmpleos() {
@@ -225,10 +239,11 @@ async function alternarGuardado(id) {
   }
 }
 
-async function vistaPostulaciones() {
+async function vistaPostulaciones(version = renderVersion) {
   document.getElementById('vista').innerHTML = '<p class="vacio">Cargando postulaciones...</p>';
   try {
     const respuesta = await cargarPostulaciones();
+    if (version !== renderVersion) return;
     if (!respuesta.length) {
       document.getElementById('vista').innerHTML = Tarjeta('Mis postulaciones', '<p>Aún no has postulado a ninguna oferta.</p>');
       return;
@@ -242,6 +257,7 @@ async function vistaPostulaciones() {
       </div><div class="lado">${Insignia(p.estado)}${p.empleoEstado === 'publicado' ? Boton('Ver oferta', `abrirOferta('${esc(p.empleoId)}')`, 'secundario') : ''}</div></div>
     `)).join('');
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }
@@ -251,10 +267,11 @@ function abrirOferta(id) {
   mostrarVista('empleos');
 }
 
-async function vistaGuardados() {
+async function vistaGuardados(version = renderVersion) {
   document.getElementById('vista').innerHTML = '<p class="vacio">Cargando guardados...</p>';
   try {
     const lista = await cargarGuardados();
+    if (version !== renderVersion) return;
     guardadosIds = lista.map(oferta => String(oferta.id));
     if (!lista.length) {
       document.getElementById('vista').innerHTML = Tarjeta('Guardados', '<p>Todavía no guardaste ofertas.</p>');
@@ -263,14 +280,17 @@ async function vistaGuardados() {
     document.getElementById('vista').innerHTML = '<div class="dos-columnas"><div id="lista"></div><div id="detalle" class="detalle"></div></div>';
     mostrarOfertas(lista);
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }
 
-async function vistaPerfil() {
+async function vistaPerfil(version = renderVersion) {
+  if (vistaActual !== 'perfil') return;
   document.getElementById('vista').innerHTML = '<p class="vacio">Cargando perfil...</p>';
   try {
     const perfil = await cargarPerfil();
+    if (version !== renderVersion) return;
     const elementos = [
       perfil.nombres, perfil.apellidos, perfil.telefono, perfil.ciudad,
       perfil.titular, perfil.presentacion, perfil.fotoRuta, perfil.cvRuta,
@@ -336,6 +356,7 @@ async function vistaPerfil() {
       `)}
     `;
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }

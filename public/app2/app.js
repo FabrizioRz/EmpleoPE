@@ -1,4 +1,5 @@
 let vistaActual = 'ofertas';
+let renderVersion = 0;
 let filtroOferta = '';
 let empresaActual = null;
 let ofertaEditando = null;
@@ -35,19 +36,36 @@ async function cargarPaginaEmpresa() {
   document.getElementById('app').innerHTML = `
     <header class="encabezado fila"><div>
       <p class="etiqueta">Panel de empresa</p>
-      <h1>${esc(empresaActual.nombreComercial)}</h1>
-      <p>${esc(empresaActual.razonSocial)} · RUC ${esc(empresaActual.ruc)}</p>
+      <h1 id="titulo-vista">Mis ofertas</h1>
+      <p>${esc(empresaActual.nombreComercial)} · ${esc(empresaActual.razonSocial)} · RUC ${esc(empresaActual.ruc)}</p>
     </div><div class="lado">${Boton('Cerrar sesión', 'cerrarSesionEmpresa()', 'secundario')}</div></header>
     <div id="estadisticas" class="estadisticas"></div>
-    <div id="pestanas"></div><div id="vista"></div>`;
-  aplicarHashEmpresa();
+    <div id="vista"></div>`;
   window.addEventListener('hashchange', aplicarHashEmpresa);
-  await mostrarVista(vistaActual, false);
+  await aplicarHashEmpresa();
 }
 
-function aplicarHashEmpresa() {
-  const clave = window.location.hash.replace('#', '');
-  if (['ofertas', 'publicar', 'postulantes', 'perfil'].includes(clave)) vistaActual = clave;
+async function aplicarHashEmpresa() {
+  const version = ++renderVersion;
+  const clave = window.location.hash.slice(1);
+  const vistas = ['ofertas', 'publicar', 'postulantes', 'perfil'];
+  vistaActual = vistas.includes(clave) ? clave : 'ofertas';
+  const titulo = ({
+    ofertas: 'Mis ofertas',
+    publicar: 'Publicar oferta',
+    postulantes: 'Postulantes',
+    perfil: 'Perfil de empresa'
+  })[vistaActual];
+  document.getElementById('titulo-vista').textContent = titulo;
+  document.title = `EmpleoPE | ${titulo}`;
+  marcarNavegacionActiva(vistaActual);
+  const estadisticas = pintarEstadisticas(version);
+  if (version !== renderVersion) return;
+  if (vistaActual === 'ofertas') await vistaOfertas(version);
+  if (vistaActual === 'publicar') vistaPublicar();
+  if (vistaActual === 'postulantes') await vistaPostulantes(version);
+  if (vistaActual === 'perfil') await vistaPerfilEmpresa(version);
+  await estadisticas;
 }
 
 async function cerrarSesionEmpresa() {
@@ -55,41 +73,36 @@ async function cerrarSesionEmpresa() {
   window.location.assign('/');
 }
 
-async function mostrarVista(clave, cambiarHash = true) {
-  vistaActual = clave;
-  if (cambiarHash) window.location.hash = clave;
-  document.getElementById('pestanas').innerHTML = Pestanas([
-    ['ofertas', 'Mis ofertas'],
-    ['publicar', ofertaEditando ? 'Editar oferta' : 'Publicar oferta'],
-    ['postulantes', 'Postulantes'],
-    ['perfil', 'Perfil de empresa']
-  ], vistaActual, 'mostrarVista');
-  await pintarEstadisticas();
-  if (clave === 'ofertas') await vistaOfertas();
-  if (clave === 'publicar') vistaPublicar();
-  if (clave === 'postulantes') await vistaPostulantes();
-  if (clave === 'perfil') await vistaPerfilEmpresa();
+async function mostrarVista(clave) {
+  if (window.location.hash === `#${clave}`) {
+    await aplicarHashEmpresa();
+    return;
+  }
+  window.location.hash = clave;
 }
 
-async function pintarEstadisticas() {
+async function pintarEstadisticas(version = renderVersion) {
   try {
     const ofertas = await cargarOfertasEmpresa();
     const postulantes = await cargarPostulantes();
+    if (version !== renderVersion) return;
     const estadistica = (numero, texto) => `<div class="estadistica"><strong>${numero}</strong><span>${texto}</span></div>`;
     document.getElementById('estadisticas').innerHTML =
       estadistica(ofertas.filter(oferta => oferta.estado === 'publicado').length, 'Ofertas publicadas') +
       estadistica(postulantes.length, 'Postulaciones recibidas') +
       estadistica(postulantes.filter(postulante => postulante.estado === 'entrevista').length, 'En entrevista');
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('estadisticas').innerHTML = `<p class="vacio">${esc(error.message)}</p>`;
   }
 }
 
-async function vistaOfertas() {
+async function vistaOfertas(version = renderVersion) {
   document.getElementById('vista').innerHTML = '<p class="vacio">Cargando ofertas...</p>';
   try {
     const ofertas = await cargarOfertasEmpresa();
     const postulantes = await cargarPostulantes();
+    if (version !== renderVersion) return;
     if (!ofertas.length) {
       document.getElementById('vista').innerHTML = Tarjeta('Mis ofertas', `
         <p>Todavía no has publicado ofertas.</p>${Boton('Publicar mi primera oferta', "mostrarVista('publicar')")}`);
@@ -114,6 +127,7 @@ async function vistaOfertas() {
       `);
     }).join('');
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }
@@ -200,15 +214,18 @@ async function eliminarOfertaEmpresa(id, titulo) {
   }
 }
 
-async function vistaPostulantes() {
+async function vistaPostulantes(version = renderVersion) {
+  if (vistaActual !== 'postulantes') return;
   document.getElementById('vista').innerHTML = '<p class="vacio">Cargando postulantes...</p>';
   try {
     const lista = await cargarPostulantes();
+    if (version !== renderVersion) return;
     if (!lista.length) {
       document.getElementById('vista').innerHTML = Tarjeta('Postulantes', '<p>Todavía no has recibido postulaciones.</p>');
       return;
     }
     const ofertas = await cargarOfertasEmpresa();
+    if (version !== renderVersion) return;
     const opciones = [['', 'Todas las ofertas'], ...ofertas.map(oferta => [oferta.id, oferta.titulo])];
     const filtrada = filtroOferta ? lista.filter(p => String(p.empleoId) === String(filtroOferta)) : lista;
     document.getElementById('vista').innerHTML = `
@@ -234,6 +251,7 @@ async function vistaPostulantes() {
         </div>
       `)).join('')}`;
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }
@@ -254,9 +272,12 @@ async function actualizarEstado(id) {
   }
 }
 
-async function vistaPerfilEmpresa() {
+async function vistaPerfilEmpresa(version = renderVersion) {
+  if (vistaActual !== 'perfil') return;
+  document.getElementById('vista').innerHTML = '<p class="vacio">Cargando perfil de empresa...</p>';
   try {
     empresaActual = await cargarEmpresa();
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('Datos de la empresa', `
       ${empresaActual.logoRuta ? `<img class="logo" src="/api/archivos/logo/${empresaActual.id}" alt="Logo de ${esc(empresaActual.nombreComercial)}">` : '<p class="vacio">Sin logo.</p>'}
       <label class="campo">Logo (JPG, PNG o WebP)<input id="logoArchivo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
@@ -275,6 +296,7 @@ async function vistaPerfilEmpresa() {
       ${Boton('Guardar datos', 'guardarPerfilEmpresa()')}
     `);
   } catch (error) {
+    if (version !== renderVersion) return;
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
 }

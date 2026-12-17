@@ -3,9 +3,10 @@
 function TarjetaEmpleo(empleo, opciones = {}) {
   const empresa = buscarEmpresa(empleo.empresaId);
   const resumen = empleo.descripcion.length > 110 ? `${empleo.descripcion.slice(0, 110)}…` : empleo.descripcion;
+  const estrella = 'M12 17.27l6.18 3.73-1.64-7.03L21.5 9.24l-7.19-.61L12 2 9.69 8.63l-7.19.61 4.96 4.73L5.82 21z';
   const botonGuardar = opciones.alGuardar
     ? `<button type="button" class="guardar ${opciones.guardado ? 'activo' : ''}" title="${opciones.guardado ? 'Quitar de guardados' : 'Guardar oferta'}"
-         onclick="event.stopPropagation(); ${opciones.alGuardar}" aria-label="${opciones.guardado ? 'Quitar de guardados' : 'Guardar oferta'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${opciones.guardado ? 'M12 17.27l6.18 3.73-1.64-7.03L21.5 9.24l-7.19-.61L12 2 9.69 8.63l-7.19.61 4.96 4.73L5.82 21z' : 'M12 17.27l6.18 3.73-1.64-7.03L21.5 9.24l-7.19-.61L12 2 9.69 8.63l-7.19.61 4.96 4.73L5.82 21z'}"/></svg></button>`
+         onclick="event.stopPropagation(); ${opciones.alGuardar}" aria-label="${opciones.guardado ? 'Quitar de guardados' : 'Guardar oferta'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${estrella}" fill="${opciones.guardado ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>`
     : '';
 
   return `<article class="oferta ${opciones.activa ? 'activa' : ''}" tabindex="0"
