@@ -9,6 +9,8 @@ const rutasEmpleos = require('./backend/rutas/empleos');
 const rutasPostulaciones = require('./backend/rutas/postulaciones');
 const rutasGuardados = require('./backend/rutas/guardados');
 const rutasEmpresa = require('./backend/rutas/empresa');
+const rutasPerfil = require('./backend/rutas/perfil');
+const rutasArchivos = require('./backend/rutas/archivos');
 
 const app = express();
 
@@ -51,6 +53,8 @@ app.use(rutasEmpleos);
 app.use(rutasPostulaciones);
 app.use(rutasGuardados);
 app.use(rutasEmpresa);
+app.use(rutasPerfil);
+app.use(rutasArchivos);
 
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html']
@@ -64,6 +68,17 @@ app.get('/api/prueba-conexion', async (req, res) => {
     console.error('Error al probar la conexión con MySQL:', error.code || 'SIN_CODIGO');
     return res.status(503).json({ conectado: false });
   }
+});
+
+app.use((error, req, res, next) => {
+  if (error && error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ errores: { archivo: 'El archivo supera el tamaño máximo permitido.' } });
+  }
+  if (error) {
+    console.error('Error interno:', error.code || 'SIN_CODIGO');
+    return res.status(503).json({ error: 'No pudimos procesar la solicitud.' });
+  }
+  return next();
 });
 
 module.exports = app;

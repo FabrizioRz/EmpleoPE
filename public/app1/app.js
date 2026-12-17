@@ -59,7 +59,7 @@ async function cargarPagina() {
 function pintarPestanas() {
   const pestañas = [['empleos', 'Empleos']];
   if (sesionActual && sesionActual.tipo === 'postulante') {
-    pestañas.push(['postulaciones', 'Mis postulaciones'], ['guardados', 'Guardados']);
+    pestañas.push(['postulaciones', 'Mis postulaciones'], ['guardados', 'Guardados'], ['perfil', 'Mi perfil']);
   }
   document.getElementById('pestanas').innerHTML = Pestanas(pestañas, vistaActual, 'mostrarVista');
 }
@@ -71,6 +71,7 @@ function mostrarVista(clave, cambiarHash = true) {
   if (clave === 'empleos') vistaEmpleos();
   if (clave === 'postulaciones') vistaPostulaciones();
   if (clave === 'guardados') vistaGuardados();
+  if (clave === 'perfil') vistaPerfil();
 }
 
 function vistaEmpleos() {
@@ -261,6 +262,167 @@ async function vistaGuardados() {
   } catch (error) {
     document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
   }
+}
+
+async function vistaPerfil() {
+  document.getElementById('vista').innerHTML = '<p class="vacio">Cargando perfil...</p>';
+  try {
+    const perfil = await cargarPerfil();
+    const elementos = [
+      perfil.nombres, perfil.apellidos, perfil.telefono, perfil.ciudad,
+      perfil.titular, perfil.presentacion, perfil.fotoRuta, perfil.cvRuta,
+      perfil.experiencias.length, perfil.formaciones.length, perfil.habilidades.length
+    ];
+    const completos = elementos.filter(Boolean).length;
+    document.getElementById('vista').innerHTML = `
+      ${Tarjeta('Indicador de perfil', `<p>Completado: ${completos} de ${elementos.length} datos principales.</p>`)}
+      ${Tarjeta('Datos personales y presentación', `
+        <div class="rejilla">
+          ${Campo('nombres', 'Nombres', 'text', { valor: perfil.nombres })}
+          ${Campo('apellidos', 'Apellidos', 'text', { valor: perfil.apellidos })}
+          ${Campo('telefono', 'Celular', 'text', { maxlength: 9, valor: perfil.telefono || '' })}
+          ${Selector('ciudadPerfil', 'Ciudad', CIUDADES, { todas: 'Selecciona una ciudad', valor: perfil.ciudad || '' })}
+          ${Campo('titular', 'Titular profesional', 'text', { valor: perfil.titular || '' })}
+          ${Campo('fechaNacimiento', 'Fecha de nacimiento', 'date', { opcional: true, valor: perfil.fechaNacimiento || '' })}
+        </div>
+        ${Campo('presentacion', 'Presentación', 'textarea', { opcional: true, maxlength: 1000, valor: perfil.presentacion || '' })}
+        <div class="acciones">${Boton('Guardar datos', 'guardarPerfilCompleto()')}</div>
+      `)}
+      ${Tarjeta('Foto', `
+        ${perfil.fotoRuta ? `<img class="avatar" src="/api/archivos/foto/${sesionActual.id}" alt="Foto de ${esc(perfil.nombres)}">` : '<p class="vacio">Sin foto.</p>'}
+        <label class="campo">Seleccionar foto<input id="fotoArchivo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+        <small class="error" id="error-fotoArchivo"></small>
+        <div class="acciones">${Boton('Subir foto', 'subirFotoPerfil()')}${perfil.fotoRuta ? Boton('Quitar foto', 'quitarFotoPerfil()', 'peligro') : ''}</div>
+      `)}
+      ${Tarjeta('Experiencia', `
+        ${perfil.experiencias.map(x => `<div class="fila"><div><strong>${esc(x.puesto)}</strong><p>${esc(x.empresa)} · ${esc(x.fechaInicio)} a ${esc(x.fechaFin || 'Actualmente')}</p></div>${Boton('Eliminar', `eliminarExperienciaPerfil('${esc(x.id)}')`, 'peligro')}</div>`).join('') || '<p class="vacio">Sin experiencias.</p>'}
+        ${Campo('experienciaPuesto', 'Puesto')}
+        ${Campo('experienciaEmpresa', 'Empresa')}
+        ${Campo('experienciaInicio', 'Fecha de inicio', 'date')}
+        ${Campo('experienciaFin', 'Fecha de fin', 'date', { opcional: true })}
+        <label class="campo"><input id="experienciaActual" type="checkbox" onchange="document.getElementById('experienciaFin').disabled=this.checked"> Trabajo aquí actualmente</label>
+        ${Campo('experienciaDescripcion', 'Descripción', 'textarea', { opcional: true })}
+        ${Boton('Agregar experiencia', 'agregarExperienciaPerfil()')}
+      `)}
+      ${Tarjeta('Formación', `
+        ${perfil.formaciones.map(x => `<div class="fila"><div><strong>${esc(x.titulo)}</strong><p>${esc(x.institucion)} · ${esc(x.nivel)}</p></div>${Boton('Eliminar', `eliminarFormacionPerfil('${esc(x.id)}')`, 'peligro')}</div>`).join('') || '<p class="vacio">Sin formación.</p>'}
+        ${Campo('formacionInstitucion', 'Institución')}
+        ${Campo('formacionTitulo', 'Título')}
+        ${Campo('formacionNivel', 'Nivel')}
+        ${Campo('formacionInicio', 'Fecha de inicio', 'date')}
+        ${Campo('formacionFin', 'Fecha de fin', 'date', { opcional: true })}
+        <label class="campo"><input id="formacionCurso" type="checkbox" onchange="document.getElementById('formacionFin').disabled=this.checked"> En curso</label>
+        ${Boton('Agregar formación', 'agregarFormacionPerfil()')}
+      `)}
+      ${Tarjeta('Habilidades', `
+        ${perfil.habilidades.map(x => `<div class="chip">${esc(x.nombre)} <button type="button" onclick="eliminarHabilidadPerfil('${esc(x.id)}')">Quitar</button></div>`).join('') || '<p class="vacio">Sin habilidades.</p>'}
+        ${Campo('habilidadNombre', 'Habilidad')}
+        ${Boton('Agregar habilidad', 'agregarHabilidadPerfil()')}
+      `)}
+      ${Tarjeta('CV', `
+        ${perfil.cvRuta ? `<p><strong>${esc(perfil.cvNombreOriginal)}</strong></p>
+          <p class="fecha">${perfil.cvSubidoEn ? hace(perfil.cvSubidoEn).toLowerCase() : ''}</p>
+          <div class="acciones">
+            <a class="boton" href="/api/archivos/cv/${sesionActual.id}" target="_blank">Ver CV</a>
+            <a class="boton secundario" href="/api/archivos/cv/${sesionActual.id}?descarga=1">Descargar</a>
+            ${Boton('Quitar CV', 'quitarCvPerfil()', 'peligro')}
+          </div>` : '<p class="vacio">Sin CV.</p>'}
+        <label class="campo">Seleccionar CV PDF<input id="cvArchivo" type="file" accept=".pdf,application/pdf"></label>
+        <small class="error" id="error-cvArchivo"></small>
+        ${Boton('Subir o reemplazar CV', 'subirCvPerfil()')}
+      `)}
+    `;
+  } catch (error) {
+    document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
+  }
+}
+
+async function guardarPerfilCompleto() {
+  try {
+    await guardarPerfil({
+      nombres: valor('nombres'),
+      apellidos: valor('apellidos'),
+      telefono: valor('telefono'),
+      ciudad: valor('ciudadPerfil'),
+      titular: valor('titular'),
+      fechaNacimiento: valor('fechaNacimiento'),
+      presentacion: valor('presentacion')
+    });
+    avisar('Perfil guardado.');
+    await vistaPerfil();
+  } catch (error) {
+    if (error.errores) Object.entries(error.errores).forEach(([id, mensaje]) => mostrarError(id, mensaje));
+    else avisar(error.message);
+  }
+}
+
+async function subirFotoPerfil() {
+  const archivo = document.getElementById('fotoArchivo').files[0];
+  if (!archivo) return mostrarError('fotoArchivo', 'Selecciona una imagen.');
+  try { await subirFoto(archivo); avisar('Foto guardada.'); await vistaPerfil(); }
+  catch (error) { mostrarError('fotoArchivo', error.message); }
+}
+
+async function quitarFotoPerfil() {
+  if (!confirm('¿Quitar tu foto?')) return;
+  try { await api('/api/perfil/foto', { method: 'DELETE' }); avisar('Foto eliminada.'); await vistaPerfil(); }
+  catch (error) { avisar(error.message); }
+}
+
+async function subirCvPerfil() {
+  const archivo = document.getElementById('cvArchivo').files[0];
+  if (!archivo) return mostrarError('cvArchivo', 'Selecciona un PDF.');
+  try { await subirCv(archivo); avisar('CV guardado.'); await vistaPerfil(); }
+  catch (error) { mostrarError('cvArchivo', error.message); }
+}
+
+async function quitarCvPerfil() {
+  if (!confirm('¿Quitar tu CV?')) return;
+  try { await api('/api/perfil/cv', { method: 'DELETE' }); avisar('CV eliminado.'); await vistaPerfil(); }
+  catch (error) { avisar(error.message); }
+}
+
+async function agregarExperienciaPerfil() {
+  try {
+    await crearExperiencia({
+      puesto: valor('experienciaPuesto'), empresa: valor('experienciaEmpresa'),
+      fechaInicio: valor('experienciaInicio'), fechaFin: document.getElementById('experienciaActual').checked ? '' : valor('experienciaFin'),
+      descripcion: valor('experienciaDescripcion')
+    });
+    avisar('Experiencia agregada.');
+    await vistaPerfil();
+  } catch (error) { avisar(error.errores ? Object.values(error.errores)[0] : error.message); }
+}
+
+async function eliminarExperienciaPerfil(id) {
+  if (!confirm('¿Eliminar esta experiencia?')) return;
+  await eliminarExperiencia(id); await vistaPerfil();
+}
+
+async function agregarFormacionPerfil() {
+  try {
+    await crearFormacion({
+      institucion: valor('formacionInstitucion'), titulo: valor('formacionTitulo'),
+      nivel: valor('formacionNivel'), fechaInicio: valor('formacionInicio'),
+      fechaFin: document.getElementById('formacionCurso').checked ? '' : valor('formacionFin')
+    });
+    avisar('Formación agregada.');
+    await vistaPerfil();
+  } catch (error) { avisar(error.errores ? Object.values(error.errores)[0] : error.message); }
+}
+
+async function eliminarFormacionPerfil(id) {
+  if (!confirm('¿Eliminar esta formación?')) return;
+  await eliminarFormacion(id); await vistaPerfil();
+}
+
+async function agregarHabilidadPerfil() {
+  try { await crearHabilidad(valor('habilidadNombre')); avisar('Habilidad agregada.'); await vistaPerfil(); }
+  catch (error) { avisar(error.errores ? Object.values(error.errores)[0] : error.message); }
+}
+
+async function eliminarHabilidadPerfil(id) {
+  await eliminarHabilidad(id); await vistaPerfil();
 }
 
 document.addEventListener('keydown', evento => {

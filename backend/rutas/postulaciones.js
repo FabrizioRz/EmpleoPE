@@ -103,8 +103,21 @@ router.get('/api/empresa/postulantes', exigirTipo('empresa'), async (req, res) =
        ORDER BY p.creado_en DESC, p.id DESC`,
       [req.session.usuario.id]
     );
-    return res.json({
-      postulantes: filas.map(fila => ({
+    const detalles = [];
+    for (const fila of filas) {
+      const [experiencias] = await pool.execute(
+        'SELECT puesto, empresa, fecha_inicio, fecha_fin, descripcion FROM experiencias WHERE postulante_id=? ORDER BY fecha_inicio DESC',
+        [fila.postulante_id]
+      );
+      const [formaciones] = await pool.execute(
+        'SELECT institucion, titulo, nivel, fecha_inicio, fecha_fin FROM formaciones WHERE postulante_id=? ORDER BY fecha_inicio DESC',
+        [fila.postulante_id]
+      );
+      const [habilidades] = await pool.execute(
+        'SELECT nombre FROM habilidades WHERE postulante_id=? ORDER BY nombre',
+        [fila.postulante_id]
+      );
+      detalles.push({
         id: String(fila.id),
         empleoId: String(fila.empleo_id),
         postulanteId: String(fila.postulante_id),
@@ -116,8 +129,23 @@ router.get('/api/empresa/postulantes', exigirTipo('empresa'), async (req, res) =
         telefono: fila.telefono,
         ciudad: fila.ciudad,
         titular: fila.titular,
-        presentacion: fila.presentacion
-      }))
+        presentacion: fila.presentacion,
+        experiencias: experiencias.map(x => ({
+          puesto: x.puesto, empresa: x.empresa,
+          fechaInicio: x.fecha_inicio ? new Date(x.fecha_inicio).toISOString().slice(0, 10) : '',
+          fechaFin: x.fecha_fin ? new Date(x.fecha_fin).toISOString().slice(0, 10) : '',
+          descripcion: x.descripcion
+        })),
+        formaciones: formaciones.map(x => ({
+          institucion: x.institucion, titulo: x.titulo, nivel: x.nivel,
+          fechaInicio: x.fecha_inicio ? new Date(x.fecha_inicio).toISOString().slice(0, 10) : '',
+          fechaFin: x.fecha_fin ? new Date(x.fecha_fin).toISOString().slice(0, 10) : ''
+        })),
+        habilidades: habilidades.map(x => x.nombre)
+      });
+    }
+    return res.json({
+      postulantes: detalles
     });
   } catch (error) {
     console.error('Error al listar postulantes:', error.code || 'SIN_CODIGO');

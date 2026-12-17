@@ -544,6 +544,24 @@ nav a {
     margin-right: 8px;
 }
 
+.avatar {
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 2px solid var(--borde);
+}
+
+.logo {
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: #fff;
+    padding: 8px;
+}
+
 /* ---------- Aviso emergente ---------- */
 
 .aviso {

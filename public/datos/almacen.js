@@ -133,3 +133,77 @@ async function actualizarEstadoPostulacion(id, estado) {
     body: JSON.stringify({ estado })
   });
 }
+
+async function cargarPerfil() {
+  const respuesta = await api('/api/perfil');
+  datos.perfil = respuesta.perfil;
+  return datos.perfil;
+}
+
+async function guardarPerfil(cuerpo) {
+  return api('/api/perfil', {
+    method: 'PUT',
+    body: JSON.stringify(cuerpo)
+  });
+}
+
+async function guardarEmpresa(cuerpo) {
+  return api('/api/empresa', {
+    method: 'PUT',
+    body: JSON.stringify(cuerpo)
+  });
+}
+
+async function subirFoto(archivo) {
+  const form = new FormData();
+  form.append('archivo', archivo);
+  const respuesta = await fetch('/api/perfil/foto', { method: 'PUT', credentials: 'same-origin', body: form });
+  const contenido = await respuesta.json();
+  if (!respuesta.ok) throw new Error(contenido.error || Object.values(contenido.errores || {})[0] || 'No pudimos subir la foto.');
+  return contenido;
+}
+
+async function subirCv(archivo) {
+  const form = new FormData();
+  form.append('archivo', archivo);
+  const respuesta = await fetch('/api/perfil/cv', { method: 'PUT', credentials: 'same-origin', body: form });
+  const contenido = await respuesta.json();
+  if (!respuesta.ok) throw new Error(contenido.error || Object.values(contenido.errores || {})[0] || 'No pudimos subir el CV.');
+  return contenido;
+}
+
+async function subirLogo(archivo) {
+  const form = new FormData();
+  form.append('archivo', archivo);
+  const respuesta = await fetch('/api/empresa/logo', { method: 'PUT', credentials: 'same-origin', body: form });
+  const contenido = await respuesta.json();
+  if (!respuesta.ok) throw new Error(contenido.error || Object.values(contenido.errores || {})[0] || 'No pudimos subir el logo.');
+  return contenido;
+}
+
+async function crearExperiencia(cuerpo) {
+  return api('/api/perfil/experiencias', { method: 'POST', body: JSON.stringify(cuerpo) });
+}
+
+async function eliminarExperiencia(id) {
+  return api(`/api/perfil/experiencias/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+async function crearFormacion(cuerpo) {
+  return api('/api/perfil/formaciones', { method: 'POST', body: JSON.stringify(cuerpo) });
+}
+
+async function eliminarFormacion(id) {
+  return api(`/api/perfil/formaciones/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+async function crearHabilidad(nombre) {
+  return api('/api/perfil/habilidades', {
+    method: 'POST',
+    body: JSON.stringify({ nombre })
+  });
+}
+
+async function eliminarHabilidad(id) {
+  return api(`/api/perfil/habilidades/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

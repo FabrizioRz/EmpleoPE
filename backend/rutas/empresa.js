@@ -1,8 +1,11 @@
 const express = require('express');
+const multer = require('multer');
 const { pool } = require('../conexion');
 const { exigirTipo } = require('../permisos');
+const archivos = require('../archivos');
 
 const router = express.Router();
+const carga = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 
 router.get('/api/empresa', exigirTipo('empresa'), async (req, res) => {
   try {
@@ -65,6 +68,28 @@ router.put('/api/empresa', exigirTipo('empresa'), async (req, res) => {
     console.error('Error al editar empresa:', error.code || 'SIN_CODIGO');
     return res.status(503).json({ error: 'No pudimos guardar los datos de tu empresa.' });
   }
+});
+
+router.put('/api/empresa/logo', exigirTipo('empresa'), carga.single('archivo'), async (req, res) => {
+  const error = archivos.validarImagen(req.file);
+  if (error) return res.status(422).json({ errores: { archivo: error } });
+  let nuevaRuta;
+  let rutaAnterior;
+  try {
+    const [anteriores] = await pool.execute('SELECT logo_ruta FROM empresas WHERE usuario_id=?', [req.session.usuario.id]);
+    rutaAnterior = anteriores[0] && anteriores[0].logo_ruta;
+    nuevaRuta = await archivos.subirArchivo('logos', req.file);
+    await pool.execute('UPDATE empresas SET logo_ruta=? WHERE usuario_id=?', [nuevaRuta, req.session.usuario.id]);
+    if (rutaAnterior && rutaAnterior !== nuevaRuta) await archivos.borrarArchivo(rutaAnterior);
+  } catch (errorArchivo) {
+    if (nuevaRuta) await archivos.borrarArchivo(nuevaRuta).catch(() => {});
+    if (errorArchivo.message === 'BLOB_NO_CONFIGURADO') {
+      return res.status(503).json({ error: 'El almacén de archivos no está configurado.' });
+    }
+    console.error('Error al subir logo:', errorArchivo.code || 'SIN_CODIGO');
+    return res.status(503).json({ error: 'No pudimos guardar el logo.' });
+  }
+  return res.json({ ruta: nuevaRuta });
 });
 
 module.exports = router;

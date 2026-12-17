@@ -47,7 +47,7 @@ async function cargarPaginaEmpresa() {
 
 function aplicarHashEmpresa() {
   const clave = window.location.hash.replace('#', '');
-  if (['ofertas', 'publicar', 'postulantes'].includes(clave)) vistaActual = clave;
+  if (['ofertas', 'publicar', 'postulantes', 'perfil'].includes(clave)) vistaActual = clave;
 }
 
 async function cerrarSesionEmpresa() {
@@ -61,12 +61,14 @@ async function mostrarVista(clave, cambiarHash = true) {
   document.getElementById('pestanas').innerHTML = Pestanas([
     ['ofertas', 'Mis ofertas'],
     ['publicar', ofertaEditando ? 'Editar oferta' : 'Publicar oferta'],
-    ['postulantes', 'Postulantes']
+    ['postulantes', 'Postulantes'],
+    ['perfil', 'Perfil de empresa']
   ], vistaActual, 'mostrarVista');
   await pintarEstadisticas();
   if (clave === 'ofertas') await vistaOfertas();
   if (clave === 'publicar') vistaPublicar();
   if (clave === 'postulantes') await vistaPostulantes();
+  if (clave === 'perfil') await vistaPerfilEmpresa();
 }
 
 async function pintarEstadisticas() {
@@ -217,8 +219,14 @@ async function vistaPostulantes() {
           <h3 class="titulo-oferta">${esc(p.nombres)}</h3>
           <p class="empresa">${esc(p.titular || 'Postulante')} · ${esc(p.ciudad || '')}</p>
           ${p.presentacion ? `<p class="resumen">${esc(p.presentacion)}</p>` : ''}
+          ${p.experiencias && p.experiencias.length ? `<p class="resumen"><strong>Experiencia:</strong> ${esc(p.experiencias.map(x => `${x.puesto} en ${x.empresa}`).join(', '))}</p>` : ''}
+          ${p.formaciones && p.formaciones.length ? `<p class="resumen"><strong>Formación:</strong> ${esc(p.formaciones.map(x => x.titulo).join(', '))}</p>` : ''}
+          ${p.habilidades && p.habilidades.length ? `<p class="resumen"><strong>Habilidades:</strong> ${esc(p.habilidades.join(', '))}</p>` : ''}
           ${p.mensaje ? `<p class="resumen">Mensaje: ${esc(p.mensaje)}</p>` : ''}
           <p class="fecha">Postuló a ${esc(p.titulo)} · ${hace(p.fecha).toLowerCase()}</p>
+          <div class="acciones">
+            <a class="boton secundario" href="/api/archivos/cv/${esc(p.postulanteId)}" target="_blank">Ver CV</a>
+          </div>
         </div><div class="lado">${Insignia(p.estado)}</div></div>
         <div class="acciones fila-estado">
           ${Selector(`estado-${p.id}`, 'Cambiar estado', ESTADOS_POSTULACION, { valor: p.estado })}
@@ -243,6 +251,63 @@ async function actualizarEstado(id) {
     await mostrarVista('postulantes');
   } catch (error) {
     avisar(error.message);
+  }
+}
+
+async function vistaPerfilEmpresa() {
+  try {
+    empresaActual = await cargarEmpresa();
+    document.getElementById('vista').innerHTML = Tarjeta('Datos de la empresa', `
+      ${empresaActual.logoRuta ? `<img class="logo" src="/api/archivos/logo/${empresaActual.id}" alt="Logo de ${esc(empresaActual.nombreComercial)}">` : '<p class="vacio">Sin logo.</p>'}
+      <label class="campo">Logo (JPG, PNG o WebP)<input id="logoArchivo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+      <small class="error" id="error-logoArchivo"></small>
+      ${Boton('Subir logo', 'subirLogoEmpresa()')}
+      <div class="rejilla">
+        ${Campo('empresaRazon', 'Razón social', 'text', { valor: empresaActual.razonSocial })}
+        ${Campo('empresaNombre', 'Nombre comercial', 'text', { valor: empresaActual.nombreComercial })}
+        ${Selector('empresaSector', 'Sector', SECTORES, { todas: 'Selecciona un sector', valor: empresaActual.sector })}
+        ${Selector('empresaCiudad', 'Ciudad', CIUDADES, { todas: 'Selecciona una ciudad', valor: empresaActual.ciudad })}
+        ${Campo('empresaCorreo', 'Correo de contacto', 'email', { valor: empresaActual.correo || '' })}
+        ${Campo('empresaTelefono', 'Teléfono', 'text', { opcional: true, valor: empresaActual.telefono || '' })}
+        ${Campo('empresaSitio', 'Sitio web', 'text', { opcional: true, valor: empresaActual.sitioWeb || '' })}
+      </div>
+      ${Campo('empresaDescripcion', 'Descripción', 'textarea', { opcional: true, valor: empresaActual.descripcion || '' })}
+      ${Boton('Guardar datos', 'guardarPerfilEmpresa()')}
+    `);
+  } catch (error) {
+    document.getElementById('vista').innerHTML = Tarjeta('', `<p class="vacio">${esc(error.message)}</p>`);
+  }
+}
+
+async function guardarPerfilEmpresa() {
+  try {
+    await guardarEmpresa({
+      razonSocial: valor('empresaRazon'),
+      nombreComercial: valor('empresaNombre'),
+      sector: valor('empresaSector'),
+      ciudad: valor('empresaCiudad'),
+      correo: valor('empresaCorreo'),
+      telefono: valor('empresaTelefono'),
+      sitioWeb: valor('empresaSitio'),
+      descripcion: valor('empresaDescripcion')
+    });
+    avisar('Datos de empresa guardados.');
+    await vistaPerfilEmpresa();
+  } catch (error) {
+    if (error.errores) Object.entries(error.errores).forEach(([id, mensaje]) => mostrarError(id, mensaje));
+    else avisar(error.message);
+  }
+}
+
+async function subirLogoEmpresa() {
+  const archivo = document.getElementById('logoArchivo').files[0];
+  if (!archivo) return mostrarError('logoArchivo', 'Selecciona una imagen.');
+  try {
+    await subirLogo(archivo);
+    avisar('Logo guardado.');
+    await vistaPerfilEmpresa();
+  } catch (error) {
+    mostrarError('logoArchivo', error.message);
   }
 }
 
