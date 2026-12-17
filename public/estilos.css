@@ -2,6 +2,21 @@
     --azul: #1f5fbf;
     --azul-oscuro: #17488f;
     --azul-claro: #e9f0fb;
+    --azul-suave: #f5f8fd;
+    --blanco: #ffffff;
+    --superficie: #f4f6fa;
+    --texto-suave: #6b7890;
+    --radio-pequeno: 8px;
+    --radio: 12px;
+    --radio-grande: 18px;
+    --sombra: 0 8px 24px rgb(25 42 70 / 8%);
+    --sombra-suave: 0 2px 8px rgb(25 42 70 / 4%);
+    --espacio-1: 8px;
+    --espacio-2: 16px;
+    --espacio-3: 24px;
+    --espacio-4: 32px;
+    --tamano-base: 16px;
+    --tamano-titulo: clamp(2rem, 5vw, 3.6rem);
     --rojo: #c0392b;
     --verde: #1d7a46;
     --naranja: #b9770e;
@@ -17,8 +32,8 @@
 body {
     margin: 0;
     color: var(--texto);
-    font-family: Arial, sans-serif;
-    background: #f4f6fa;
+    font-family: Inter, Segoe UI, Arial, sans-serif;
+    background: var(--superficie);
 }
 
 .contenedor {
@@ -562,6 +577,156 @@ nav a {
     padding: 8px;
 }
 
+.menu-movil {
+    display: none;
+    border: 1px solid var(--borde);
+    background: var(--blanco);
+    color: var(--texto);
+    border-radius: var(--radio-pequeno);
+    padding: 8px 10px;
+}
+
+.barra-registro {
+    text-decoration: none;
+}
+
+.icono {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+    vertical-align: -2px;
+}
+
+.guardar svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+
+.guardar.activo {
+    color: var(--naranja);
+}
+
+.portada {
+    min-height: 420px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(240px, .75fr);
+    align-items: center;
+    gap: var(--espacio-4);
+    margin: -24px -16px 24px;
+    padding: 48px max(16px, calc((100% - 1068px) / 2));
+    background: linear-gradient(135deg, var(--azul-suave), var(--blanco));
+}
+
+.portada h1 {
+    max-width: 760px;
+    margin: 8px 0 12px;
+    font-size: var(--tamano-titulo);
+    line-height: 1.05;
+}
+
+.portada > div > p:not(.etiqueta) {
+    max-width: 620px;
+    color: var(--gris);
+    font-size: 1.1rem;
+}
+
+.portada-diseno {
+    min-height: 260px;
+    position: relative;
+}
+
+.portada-circulo {
+    position: absolute;
+    inset: 10%;
+    border-radius: 50%;
+    background: var(--azul-claro);
+    box-shadow: 40px 40px 0 var(--azul);
+}
+
+.buscador-inicio {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 220px auto;
+    align-items: end;
+    gap: 10px;
+    max-width: 820px;
+    margin-top: 24px;
+    padding: 12px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    background: var(--blanco);
+    box-shadow: var(--sombra);
+}
+
+.buscador-inicio label,
+.buscador-inicio .campo {
+    margin: 0;
+}
+
+.bloque {
+    margin: 32px 0;
+}
+
+.cifras,
+.servicios,
+.pasos,
+.inicio-ofertas {
+    display: grid;
+    gap: 16px;
+}
+
+.cifras,
+.servicios,
+.pasos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.servicios {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inicio-ofertas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cifras div,
+.pasos div {
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    padding: 20px;
+}
+
+.cifras strong {
+    display: block;
+    color: var(--azul);
+    font-size: 2rem;
+}
+
+.cifras span,
+.pasos p {
+    color: var(--gris);
+}
+
+.pasos strong {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--azul);
+    color: var(--blanco);
+}
+
+.llamado {
+    margin: 32px 0 0;
+    border-radius: var(--radio-grande);
+    padding: 32px;
+    background: var(--azul-oscuro);
+    color: var(--blanco);
+    text-align: center;
+}
+
 /* ---------- Aviso emergente ---------- */
 
 .aviso {
@@ -588,6 +753,53 @@ nav a {
 /* ---------- Pantallas pequeñas ---------- */
 
 @media (max-width: 900px) {
+    .menu-movil {
+        display: inline-block;
+    }
+
+    .barra nav {
+        display: none;
+        position: absolute;
+        top: 60px;
+        left: 12px;
+        right: 12px;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+        border: 1px solid var(--borde);
+        border-radius: var(--radio);
+        background: var(--blanco);
+        box-shadow: var(--sombra);
+    }
+
+    .barra nav.abierto {
+        display: flex;
+    }
+
+    .portada {
+        grid-template-columns: 1fr;
+        margin-left: -12px;
+        margin-right: -12px;
+        padding: 36px 12px;
+    }
+
+    .portada-diseno {
+        display: none;
+    }
+
+    .buscador-inicio {
+        grid-template-columns: 1fr;
+    }
+
+    .cifras,
+    .pasos,
+    .inicio-ofertas {
+        grid-template-columns: 1fr;
+    }
+
+    .servicios {
+        grid-template-columns: 1fr;
+    }
     .filtros {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -8,6 +8,9 @@ let cargando = true;
 
 async function iniciarApp1() {
   armarMarco('app1');
+  const parametros = new URLSearchParams(window.location.search);
+  filtros.q = parametros.get('q') || '';
+  filtros.ciudad = parametros.get('ciudad') || '';
   try {
     const respuesta = await fetch('/api/cuenta/sesion', { credentials: 'same-origin' });
     const cuerpo = await respuesta.json();

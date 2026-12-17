@@ -4,6 +4,42 @@ const { exigirTipo } = require('../permisos');
 
 const router = express.Router();
 
+router.get('/api/inicio', async (req, res) => {
+  try {
+    const [conteos] = await pool.query(
+      `SELECT
+        (SELECT COUNT(*) FROM empleos WHERE estado='publicado') AS ofertas,
+        (SELECT COUNT(*) FROM empresas) AS empresas`
+    );
+    const [recientes] = await pool.query(
+      `SELECT e.id, e.empresa_id, e.titulo, e.area, e.ciudad, e.modalidad, e.contrato,
+              e.sueldo, e.descripcion, e.requisitos, e.estado, e.creado_en,
+              em.nombre_comercial, em.sector
+       FROM empleos e
+       JOIN empresas em ON em.id=e.empresa_id
+       WHERE e.estado='publicado'
+       ORDER BY e.creado_en DESC, e.id DESC
+       LIMIT 6`
+    );
+    return res.json({
+      cifras: {
+        ofertas: Number(conteos[0].ofertas),
+        empresas: Number(conteos[0].empresas)
+      },
+      empleos: recientes.map(textoEmpleo),
+      empresas: recientes.map(fila => ({
+        id: String(fila.empresa_id),
+        nombreComercial: fila.nombre_comercial,
+        sector: fila.sector
+      })).filter((empresa, indice, lista) =>
+        lista.findIndex(x => x.id === empresa.id) === indice)
+    });
+  } catch (error) {
+    console.error('Error al cargar inicio:', error.code || 'SIN_CODIGO');
+    return res.status(503).json({ error: 'No pudimos cargar las ofertas recientes.' });
+  }
+});
+
 function textoEmpleo(fila) {
   return {
     id: String(fila.id),
