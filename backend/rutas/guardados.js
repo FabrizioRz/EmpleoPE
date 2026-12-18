@@ -43,6 +43,9 @@ router.get('/api/guardados', exigirTipo('postulante'), async (req, res) => {
 });
 
 router.put('/api/guardados/:empleoId', exigirTipo('postulante'), async (req, res) => {
+   if (!/^\d+$/.test(req.params.empleoId)) {
+    return res.status(400).json({ error: 'La oferta indicada no es válida.' });
+  }
   try {
     await pool.execute(
       'INSERT IGNORE INTO guardados (postulante_id, empleo_id) VALUES (?, ?)',
@@ -56,6 +59,9 @@ router.put('/api/guardados/:empleoId', exigirTipo('postulante'), async (req, res
 });
 
 router.delete('/api/guardados/:empleoId', exigirTipo('postulante'), async (req, res) => {
+   if (!/^\d+$/.test(req.params.empleoId)) {
+    return res.status(400).json({ error: 'La oferta indicada no es válida.' });
+  }  
   try {
     await pool.execute(
       'DELETE FROM guardados WHERE postulante_id=? AND empleo_id=?',
