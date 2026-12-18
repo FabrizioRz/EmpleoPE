@@ -14,9 +14,9 @@ function BarraSesion(sesion, activa) {
     `<a href="${direccion}" class="${clave === activa ? 'activo' : ''}"${vista ? ` data-vista="${vista}"` : ''}>${texto}</a>`;
   let enlaces = '';
   if (!sesion) {
-    enlaces = `${enlace('app1', '/app1/', 'Buscar empleos')}${enlace('empresas', '/cuenta/?destino=%2Fapp2%2F', 'Para empresas')}<a href="/cuenta/">Iniciar sesión</a><a class="boton barra-registro" href="/cuenta/?registro=1">Registrarse</a>`;
+    enlaces = `${enlace('app1', '/app1/', 'Buscar empleos')}${enlace('test', '/test/', 'Test laboral')}${enlace('empresas', '/cuenta/?destino=%2Fapp2%2F', 'Para empresas')}<a href="/cuenta/">Iniciar sesión</a><a class="boton barra-registro" href="/cuenta/?registro=1">Registrarse</a>`;
   } else if (sesion.tipo === 'postulante') {
-    enlaces = `${enlace('app1', '/app1/#empleos', 'Buscar empleos', 'empleos')}${enlace('app1', '/app1/#postulaciones', 'Mis postulaciones', 'postulaciones')}${enlace('app1', '/app1/#guardados', 'Guardados', 'guardados')}${enlace('app1', '/app1/#perfil', 'Mi perfil', 'perfil')}<button type="button" class="boton secundario" onclick="cerrarSesionGlobal()">Cerrar sesión</button>`;
+    enlaces = `${enlace('app1', '/app1/#empleos', 'Buscar empleos', 'empleos')}${enlace('app1', '/app1/#postulaciones', 'Mis postulaciones', 'postulaciones')}${enlace('app1', '/app1/#guardados', 'Guardados', 'guardados')}${enlace('app1', '/app1/#perfil', 'Mi perfil', 'perfil')}${enlace('test', '/test/', 'Test laboral')}<button type="button" class="boton secundario" onclick="cerrarSesionGlobal()">Cerrar sesión</button>`;
   } else {
     enlaces = `${enlace('app2', '/app2/#ofertas', 'Mis ofertas', 'ofertas')}${enlace('app2', '/app2/#publicar', 'Publicar oferta', 'publicar')}${enlace('app2', '/app2/#postulantes', 'Postulantes', 'postulantes')}${enlace('app2', '/app2/#perfil', 'Perfil de empresa', 'perfil')}<button type="button" class="boton secundario" onclick="cerrarSesionGlobal()">Cerrar sesión</button>`;
   }

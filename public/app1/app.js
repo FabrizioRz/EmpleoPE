@@ -189,6 +189,7 @@ async function pintarDetalle() {
     <p class="fecha">Publicada: ${hace(empleo.fecha).toLowerCase()}</p>
     <h4>Descripción del puesto</h4><p class="texto-largo">${esc(empleo.descripcion)}</p>
     <h4>Requisitos</h4><p class="texto-largo">${esc(empleo.requisitos || 'No especificados.')}</p>
+    <div class="acciones"><a class="boton secundario" href="/test/?puesto=${encodeURIComponent(empleo.titulo)}">Evaluar mi compatibilidad</a></div>
     <div class="zona-postular">${zonaPostular(empleo, yaPostulo)}</div>
   `);
 }
