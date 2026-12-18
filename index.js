@@ -17,6 +17,11 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '4.5mb' }));
 app.use(express.urlencoded({ extended: false, limit: '4.5mb' }));
 
+app.get('/api/salud', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json({ estado: 'ok', fecha: new Date().toISOString() });
+});
+
 const MySQLStore = MySQLStoreFactory(session);
 const almacenSesiones = new MySQLStore({
   clearExpired: true,
