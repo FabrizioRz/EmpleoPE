@@ -173,3 +173,7 @@ erDiagram
 - Las cargas a Vercel Blob requieren el token configurado en el entorno.
 - Las comprobaciones visuales en navegador y las pruebas marcadas (V) en Vercel requieren el entorno de despliegue.
 - El enlace público final debe completarse con la URL de la vista previa o producción.
+
+## Integrantes
+
+- Edson
