@@ -180,7 +180,7 @@ INSERT INTO habilidades (postulante_id, nombre) VALUES
 INSERT INTO empresas
   (id, usuario_id, razon_social, nombre_comercial, ruc, sector, ciudad, correo_contacto)
 VALUES
-  (1, 4, 'Limpieza Integral del Norte S.A.C.', 'Limpieza Integral del Norte', '20612345678', 'Servicios de limpieza', 'Trujillo', 'rrhh@limpiezanorte.demo'),
+  (1, 4, 'Limpiezagit add . Integral del Norte S.A.C.', 'Limpieza Integral del Norte', '20612345678', 'Servicios de limpieza', 'Trujillo', 'rrhh@limpiezanorte.demo'),
   (2, 5, 'Comercial Andina Retail S.A.C.', 'Andina Retail', '20501234567', 'Comercio y retail', 'Lima', 'personal@andinaretail.demo'),
   (3, 6, 'TecnoSur Soluciones E.I.R.L.', 'TecnoSur', '20498765432', 'Tecnología', 'Arequipa', 'talento@tecnosur.demo'),
   (4, 7, 'Agroexport Valle Verde S.A.', 'Valle Verde Agro', '20555111222', 'Agroindustria', 'Ica', 'rrhh@valleverde.demo'),
