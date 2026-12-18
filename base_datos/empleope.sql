@@ -175,7 +175,7 @@ INSERT INTO habilidades (postulante_id, nombre) VALUES
   (2, 'Control de calidad'),
   (2, 'Reportes'),
   (3, 'Desinfección'),
-  (3, 'Uso de maquinaria');
+  (3, 'Uso de maquinaria');  
 
 INSERT INTO empresas
   (id, usuario_id, razon_social, nombre_comercial, ruc, sector, ciudad, correo_contacto)
